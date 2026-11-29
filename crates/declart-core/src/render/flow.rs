@@ -108,8 +108,10 @@ pub(crate) fn render_hierarchy(d: &HierarchyDiagram, theme: &Theme) -> String {
                     }
                 })
                 .collect();
+            // With no separate effect the title already labels the end of the spine.
+            let title = d.effect.as_ref().and(d.title.clone());
             let data = FishboneDiagram {
-                title: None,
+                title,
                 effect,
                 causes,
             };
@@ -121,6 +123,7 @@ pub(crate) fn render_hierarchy(d: &HierarchyDiagram, theme: &Theme) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
     use crate::model::{Item, TierDiagram, TierView};
     use crate::render::DEFAULT_THEME;
 
@@ -163,5 +166,48 @@ mod tests {
             !svg.contains("<polygon"),
             "concentric view should not render pyramid polygons"
         );
+    }
+
+    fn fishbone(declaration: &str) -> String {
+        let diagram = crate::parse::parse(declaration).expect("parses");
+        crate::render::render(&diagram, &DEFAULT_THEME).expect("renders")
+    }
+
+    #[test]
+    fn a_fishbone_draws_its_title_beside_a_separate_effect() {
+        let svg = fishbone(
+            r#"
+kind = "hierarchy"
+view = "fishbone"
+title = "Slow Page Load"
+effect = "High Latency"
+
+[[nodes]]
+label = "Server"
+
+[[nodes]]
+label = "Network"
+"#,
+        );
+        assert!(svg.contains(">Slow Page Load</text>"), "{svg}");
+        assert!(svg.contains(">High Latency</text>"), "{svg}");
+    }
+
+    #[test]
+    fn a_fishbone_without_an_effect_draws_the_title_once_as_the_effect() {
+        let svg = fishbone(
+            r#"
+kind = "hierarchy"
+view = "fishbone"
+title = "High Latency"
+
+[[nodes]]
+label = "Server"
+
+[[nodes]]
+label = "Network"
+"#,
+        );
+        assert_eq!(svg.matches(">High Latency</text>").count(), 1, "{svg}");
     }
 }
