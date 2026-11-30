@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.24.0
+
+A schema and a label-capacity table a pipeline can read before it writes a declaration, a strict mode on the CLI, timeline emphasis and status, a three-set `venn` that lays out its regions, and a bound on the cost of a very long label.
 
 - **`timeline` events take `emphasis` and `status`**: the shared optional fields that `flow`, `tier`, `hub_spoke` and `matrix` already had. A `primary` milestone gets a larger marker and a bold label, a `primary` period a bold label and an outline; `secondary` draws the marker or bar in a lighter tint. A `status` of `success`, `warning` or `critical` draws the usual color-and-shape marker — beside a milestone's label, and in the right end of a period bar (just right of a bar too narrow to hold its label). Declarations that use neither field render exactly as before.
 - **`venn` with three sets lays out its regions**: the three circles overlapped so much that the regions covered by only two of them all but vanished, and every intersection label was drawn near the middle on top of the others (`APIs`, `Infra`, `CI/CD` and `Full-Stack` ran together). The circles now sit with each one's edge through the other two's centers, a set's name is drawn in the part only that circle covers, a two-set intersection label in the part only those two cover, and the three-way label in the middle. Two-set diagrams are unchanged.
