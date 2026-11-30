@@ -308,6 +308,9 @@ fn timeline(s: &mut Schema) {
 fn matrix(s: &mut Schema) {
     s.fields.push(text("x_axis", true, None));
     s.fields.push(text("y_axis", true, None));
+    for end in ["x_low", "x_high", "y_low", "y_high"] {
+        s.fields.push(text(end, false, None));
+    }
     let mut quadrant = item_fields();
     quadrant.push(choice("position", QUADRANT_POSITIONS.to_vec(), false));
     s.collections.push(collection(

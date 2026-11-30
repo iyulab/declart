@@ -443,6 +443,10 @@ parent = "CEO"
 title = "My Matrix"
 x_axis = "Importance"
 y_axis = "Urgency"
+x_low = "Low"
+x_high = "High"
+y_low = "Low"
+y_high = "High"
 
 [[quadrants]]
 label = "Do First"

@@ -46,6 +46,10 @@ pub struct RawMatrixDiagram {
     pub title: Option<String>,
     pub x_axis: String,
     pub y_axis: String,
+    pub x_low: Option<String>,
+    pub x_high: Option<String>,
+    pub y_low: Option<String>,
+    pub y_high: Option<String>,
     #[serde(default)]
     pub quadrants: Vec<RawQuadrant>,
     #[serde(default)]

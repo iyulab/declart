@@ -570,6 +570,10 @@ fn validate_matrix(raw: raw::RawMatrixDiagram) -> Result<Diagram, DeclartError> 
         title: raw.title,
         x_axis: raw.x_axis,
         y_axis: raw.y_axis,
+        x_low: raw.x_low,
+        x_high: raw.x_high,
+        y_low: raw.y_low,
+        y_high: raw.y_high,
         quadrants,
         items,
     }))
@@ -1602,6 +1606,43 @@ label = "Methods"
     fn parse_matrix_smoke() {
         let input = "kind = \"matrix\"\nx_axis = \"X\"\ny_axis = \"Y\"\n\n[[quadrants]]\nlabel = \"Q1\"\n\n[[quadrants]]\nlabel = \"Q2\"\n\n[[quadrants]]\nlabel = \"Q3\"\n\n[[quadrants]]\nlabel = \"Q4\"\n";
         assert!(parse(input).is_ok());
+    }
+
+    #[test]
+    fn parse_matrix_axis_ends_are_optional_and_kept() {
+        let quadrants = "
+[[quadrants]]
+label = \"Q1\"
+
+[[quadrants]]
+label = \"Q2\"
+
+[[quadrants]]
+label = \"Q3\"
+
+[[quadrants]]
+label = \"Q4\"
+";
+        let named = format!(
+            "kind = \"matrix\"
+x_axis = \"X\"
+y_axis = \"Y\"
+x_low = \"낮음\"
+y_high = \"위\"
+{quadrants}"
+        );
+        let Diagram::Matrix(m) = parse(&named).expect("parses") else {
+            panic!("a matrix");
+        };
+        assert_eq!(m.x_low.as_deref(), Some("낮음"));
+        assert_eq!(m.y_high.as_deref(), Some("위"));
+        assert!(m.x_high.is_none() && m.y_low.is_none());
+
+        let json = r#"{"kind":"matrix","x_axis":"X","y_axis":"Y","x_high":"High","quadrants":[{"label":"1"},{"label":"2"},{"label":"3"},{"label":"4"}]}"#;
+        let Diagram::Matrix(m) = parse_json(json).expect("parses") else {
+            panic!("a matrix");
+        };
+        assert_eq!(m.x_high.as_deref(), Some("High"));
     }
 
     #[test]
