@@ -575,6 +575,7 @@ mod tests {
 
     fn two_state() -> StateDiagram {
         StateDiagram {
+            lang: None,
             title: Some("Order".to_string()),
             states: vec![
                 StateNode {
@@ -612,6 +613,7 @@ mod tests {
             kind: TransitionKind::Normal,
         };
         StateDiagram {
+            lang: None,
             title: Some("혼잡제어".to_string()),
             states: vec![
                 state("느린 시작", Some(StateRole::Initial)),

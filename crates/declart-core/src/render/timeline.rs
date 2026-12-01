@@ -690,6 +690,7 @@ mod tests {
 
     fn make_diagram(title: Option<&str>) -> TimelineDiagram {
         TimelineDiagram {
+            lang: None,
             view: TimelineView::Calendar,
             title: title.map(String::from),
             events: vec![
@@ -746,6 +747,7 @@ mod tests {
     #[test]
     fn period_renders_as_bar_with_date_range() {
         let d = TimelineDiagram {
+            lang: None,
             view: TimelineView::Calendar,
             title: None,
             events: vec![
@@ -768,6 +770,7 @@ mod tests {
     #[test]
     fn overlapping_periods_stack_into_lanes() {
         let separate = TimelineDiagram {
+            lang: None,
             view: TimelineView::Calendar,
             title: None,
             events: vec![
@@ -776,6 +779,7 @@ mod tests {
             ],
         };
         let overlapping = TimelineDiagram {
+            lang: None,
             view: TimelineView::Calendar,
             title: None,
             events: vec![
@@ -792,6 +796,7 @@ mod tests {
     fn axis_range_extends_to_inclusive_period_end() {
         // The only milestone is at the start; the period must still end inside the canvas.
         let d = TimelineDiagram {
+            lang: None,
             view: TimelineView::Calendar,
             title: None,
             events: vec![
@@ -824,6 +829,7 @@ mod tests {
 
     fn two_points(first: TimelineEvent) -> TimelineDiagram {
         TimelineDiagram {
+            lang: None,
             view: TimelineView::Calendar,
             title: None,
             events: vec![first, point("2024-12-01", "Last")],
@@ -865,6 +871,7 @@ mod tests {
     fn a_period_status_draws_a_marker_and_keeps_its_label() {
         let warning = DEFAULT_THEME.status.warning.to_hex();
         let d = TimelineDiagram {
+            lang: None,
             view: TimelineView::Calendar,
             title: None,
             events: vec![
@@ -885,6 +892,7 @@ mod tests {
     fn a_narrow_period_puts_its_marker_and_label_to_the_right() {
         let critical = DEFAULT_THEME.status.critical.to_hex();
         let d = TimelineDiagram {
+            lang: None,
             view: TimelineView::Calendar,
             title: None,
             events: vec![

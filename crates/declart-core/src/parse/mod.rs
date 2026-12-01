@@ -221,6 +221,26 @@ pub fn parse_auto(input: &str) -> Result<Diagram, DeclartError> {
     }
 }
 
+/// The declaration's `lang`: a BCP 47 tag whose primary subtag names a language the text
+/// equivalent can be written in. Kept as written; an unsupported tag is an error rather
+/// than a silent fall-back to English, which would put English under a page marked otherwise.
+fn parse_lang(lang: Option<String>) -> Result<Option<String>, DeclartError> {
+    let Some(tag) = lang else {
+        return Ok(None);
+    };
+    if crate::describe::Lang::from_tag(&tag).is_none() {
+        return Err(DeclartError::InvalidValue {
+            field: "lang".to_string(),
+            value: tag,
+            hint: format!(
+                "the text equivalent can be written in: {}",
+                crate::describe::Lang::TAGS.join(", ")
+            ),
+        });
+    }
+    Ok(Some(tag.trim().to_string()))
+}
+
 fn parse_emphasis(s: Option<&str>) -> Result<Option<Emphasis>, DeclartError> {
     match s {
         None => Ok(None),
@@ -354,6 +374,7 @@ fn validate_flow(raw: raw::RawFlowDiagram) -> Result<Diagram, DeclartError> {
     let items = parse_flow_items(raw.items)?;
     Ok(Diagram::Flow(FlowDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         view,
         items,
     }))
@@ -378,6 +399,7 @@ fn validate_tier(raw: raw::RawTierDiagram) -> Result<Diagram, DeclartError> {
     let items = parse_items(raw.items)?;
     Ok(Diagram::Tier(TierDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         view,
         items,
     }))
@@ -566,6 +588,7 @@ fn validate_hierarchy(raw: raw::RawHierarchyDiagram) -> Result<Diagram, DeclartE
         .collect();
     let diagram = HierarchyDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         effect: raw.effect,
         view,
         nodes,
@@ -752,6 +775,7 @@ fn validate_matrix(raw: raw::RawMatrixDiagram) -> Result<Diagram, DeclartError> 
 
     Ok(Diagram::Matrix(MatrixDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         x_axis: raw.x_axis,
         y_axis: raw.y_axis,
         x_low: raw.x_low,
@@ -813,6 +837,7 @@ fn validate_venn(raw: raw::RawVennDiagram) -> Result<Diagram, DeclartError> {
         .collect();
     Ok(Diagram::Venn(VennDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         view,
         sets,
         intersections,
@@ -916,6 +941,7 @@ fn validate_timeline(raw: raw::RawTimelineDiagram) -> Result<Diagram, DeclartErr
     let events = events.into_iter().map(|(_, event)| event).collect();
     Ok(Diagram::Timeline(TimelineDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         view,
         events,
     }))
@@ -1049,6 +1075,7 @@ fn validate_hub_spoke(raw: raw::RawHubSpokeDiagram) -> Result<Diagram, DeclartEr
     let spokes = parse_items(raw.spokes)?;
     Ok(Diagram::HubSpoke(HubSpokeDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         center: raw.center,
         spokes,
     }))
@@ -1137,6 +1164,7 @@ fn validate_fields(raw: raw::RawFieldsDiagram) -> Result<Diagram, DeclartError> 
     }
     Ok(Diagram::Fields(FieldsDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         word,
         fields,
     }))
@@ -1261,6 +1289,7 @@ fn validate_stack(raw: raw::RawStackDiagram) -> Result<Diagram, DeclartError> {
         .collect::<Result<Vec<_>, DeclartError>>()?;
     Ok(Diagram::Stack(StackDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         stacks,
     }))
 }
@@ -1447,6 +1476,7 @@ fn validate_comparison(raw: raw::RawComparisonDiagram) -> Result<Diagram, Declar
 
     Ok(Diagram::Comparison(ComparisonDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         columns,
         rows,
     }))
@@ -1574,6 +1604,7 @@ fn validate_state(raw: raw::RawStateDiagram) -> Result<Diagram, DeclartError> {
 
     Ok(Diagram::State(StateDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         states,
         transitions,
     }))
@@ -1767,6 +1798,7 @@ fn validate_system(raw: raw::RawSystemDiagram) -> Result<Diagram, DeclartError> 
 
     Ok(Diagram::System(SystemDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         groups: raw
             .groups
             .into_iter()

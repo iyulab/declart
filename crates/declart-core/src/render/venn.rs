@@ -173,6 +173,7 @@ mod tests {
 
     fn make_two_set(title: Option<&str>) -> VennDiagram {
         VennDiagram {
+            lang: None,
             view: crate::model::VennView::Overlap,
             title: title.map(String::from),
             sets: vec![
@@ -233,6 +234,7 @@ mod tests {
     #[test]
     fn render_three_set_has_three_circles() {
         let d = VennDiagram {
+            lang: None,
             view: crate::model::VennView::Overlap,
             title: None,
             sets: vec![
@@ -289,6 +291,7 @@ mod tests {
             label: label.into(),
         };
         let d = VennDiagram {
+            lang: None,
             view: crate::model::VennView::Overlap,
             title: None,
             sets: vec![set("Frontend"), set("Backend"), set("DevOps")],
@@ -313,6 +316,7 @@ mod tests {
     #[test]
     fn three_set_figure_stays_inside_the_canvas() {
         let d = VennDiagram {
+            lang: None,
             view: crate::model::VennView::Overlap,
             title: Some("T".into()),
             sets: ["X", "Y", "Z"]

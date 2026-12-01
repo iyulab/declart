@@ -166,6 +166,7 @@ mod tests {
 
     fn make_diagram(n: usize, title: Option<&str>) -> HubSpokeDiagram {
         HubSpokeDiagram {
+            lang: None,
             title: title.map(String::from),
             center: "Hub".to_string(),
             spokes: (0..n)
@@ -215,6 +216,7 @@ mod tests {
     #[test]
     fn render_primary_emphasis_has_stroke_and_bold() {
         let d = HubSpokeDiagram {
+            lang: None,
             title: None,
             center: "Hub".to_string(),
             spokes: vec![
@@ -281,6 +283,7 @@ mod tests {
     fn render_spoke_status_emits_marker() {
         use crate::model::Status;
         let d = HubSpokeDiagram {
+            lang: None,
             title: None,
             center: "Core".to_string(),
             spokes: vec![
@@ -306,6 +309,7 @@ mod tests {
     #[test]
     fn render_secondary_emphasis_has_no_stroke() {
         let d = HubSpokeDiagram {
+            lang: None,
             title: None,
             center: "Hub".to_string(),
             spokes: vec![

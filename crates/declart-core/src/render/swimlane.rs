@@ -206,6 +206,7 @@ mod tests {
 
     fn make_swimlane(actors_and_labels: &[(&str, &str)], title: Option<&str>) -> FlowDiagram {
         FlowDiagram {
+            lang: None,
             title: title.map(String::from),
             view: FlowView::Swimlane,
             items: actors_and_labels

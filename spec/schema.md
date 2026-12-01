@@ -13,6 +13,7 @@ Rules that apply to every Declart declaration file.
 | Field | Type   | Description                                        |
 |-------|--------|----------------------------------------------------|
 | title | string | Display title rendered above the diagram. Omit to suppress. |
+| lang  | string | Language of the diagram's text equivalent — the SVG `<title>` and `<desc>` an engine writes and the alternative text `describe` returns: `en` (default) or `ko`; a regional tag such as `ko-KR` is accepted, any other language is an error. It sets `lang` on the SVG root. The diagram's own labels and `title` are never translated. |
 | view  | string | Rendering intent within the kind. Valid values depend on `kind`. Omit to let the engine select automatically. |
 
 ## Item arrays

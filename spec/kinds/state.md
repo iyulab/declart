@@ -116,6 +116,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 |-------|------|----------|------------------|
 | `kind` | enum | yes | `state` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 
 **`states`** — 2 or more elements
 

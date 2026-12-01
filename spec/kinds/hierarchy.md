@@ -232,6 +232,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 | `kind` | enum | yes | `hierarchy` |
 | `view` | enum | no | `org_chart`, `fishbone`, `mind_map`, `decision` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 | `effect` | string | no | fishbone: the label at the end of the spine; falls back to `title` |
 
 **`nodes`** — 1 or more elements
@@ -258,6 +259,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 | `kind` | enum | yes | `hierarchy` |
 | `view` | enum | no | `org_chart`, `fishbone`, `mind_map`, `decision` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 | `effect` | string | no | fishbone: the label at the end of the spine; falls back to `title` |
 
 **`nodes`** — 1 or more elements
@@ -284,6 +286,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 | `kind` | enum | yes | `hierarchy` |
 | `view` | enum | no | `org_chart`, `fishbone`, `mind_map`, `decision` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 | `effect` | string | no | fishbone: the label at the end of the spine; falls back to `title` |
 
 **`nodes`** — 1 or more elements
@@ -311,6 +314,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 | `kind` | enum | yes | `hierarchy` |
 | `view` | enum | no | `org_chart`, `fishbone`, `mind_map`, `decision` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 | `effect` | string | no | fishbone: the label at the end of the spine; falls back to `title` |
 
 **`nodes`** — 1 or more elements
@@ -337,6 +341,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 | `kind` | enum | yes | `hierarchy` |
 | `view` | enum | no | `org_chart`, `fishbone`, `mind_map`, `decision` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 | `effect` | string | no | fishbone: the label at the end of the spine; falls back to `title` |
 
 **`nodes`** — 3 to 20 elements

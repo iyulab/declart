@@ -23,6 +23,7 @@ pub struct RawFlowDiagram {
     pub kind: String,
     pub view: Option<String>,
     pub title: Option<String>,
+    pub lang: Option<String>,
     #[serde(default)]
     pub items: Vec<RawFlowItem>,
 }
@@ -34,6 +35,7 @@ pub struct RawTierDiagram {
     pub kind: String,
     pub view: Option<String>,
     pub title: Option<String>,
+    pub lang: Option<String>,
     #[serde(default)]
     pub items: Vec<RawItem>,
 }
@@ -44,6 +46,7 @@ pub struct RawTierDiagram {
 pub struct RawMatrixDiagram {
     pub kind: String, // consumed by deny_unknown_fields; value already known from KindProbe
     pub title: Option<String>,
+    pub lang: Option<String>,
     pub x_axis: String,
     pub y_axis: String,
     pub x_low: Option<String>,
@@ -89,6 +92,7 @@ pub struct RawQuadrant {
 pub struct RawHubSpokeDiagram {
     pub kind: String,
     pub title: Option<String>,
+    pub lang: Option<String>,
     pub center: String,
     #[serde(default)]
     pub spokes: Vec<RawItem>,
@@ -101,6 +105,7 @@ pub struct RawVennDiagram {
     pub kind: String,
     pub view: Option<String>,
     pub title: Option<String>,
+    pub lang: Option<String>,
     #[serde(default)]
     pub sets: Vec<RawVennSet>,
     #[serde(default)]
@@ -127,6 +132,7 @@ pub struct RawTimelineDiagram {
     pub kind: String,
     pub view: Option<String>,
     pub title: Option<String>,
+    pub lang: Option<String>,
     #[serde(default)]
     pub events: Vec<RawTimelineEvent>,
 }
@@ -149,6 +155,7 @@ pub struct RawHierarchyDiagram {
     pub kind: String,
     pub view: Option<String>,
     pub title: Option<String>,
+    pub lang: Option<String>,
     pub effect: Option<String>,
     #[serde(default)]
     pub nodes: Vec<RawHierarchyNode>,
@@ -169,6 +176,7 @@ pub struct RawHierarchyNode {
 pub struct RawComparisonDiagram {
     pub kind: String,
     pub title: Option<String>,
+    pub lang: Option<String>,
     #[serde(default)]
     pub columns: Vec<RawComparisonColumn>,
     #[serde(default)]
@@ -211,6 +219,7 @@ pub struct KeyedComparisonColumn {
 pub struct RawStateDiagram {
     pub kind: String,
     pub title: Option<String>,
+    pub lang: Option<String>,
     #[serde(default)]
     pub states: Vec<RawStateNode>,
     #[serde(default)]
@@ -240,6 +249,7 @@ pub struct RawStateTransition {
 pub struct RawSystemDiagram {
     pub kind: String,
     pub title: Option<String>,
+    pub lang: Option<String>,
     #[serde(default)]
     pub groups: Vec<RawSystemGroup>,
     #[serde(default)]
@@ -283,6 +293,7 @@ pub struct RawSystemLink {
 pub struct RawFieldsDiagram {
     pub kind: String,
     pub title: Option<String>,
+    pub lang: Option<String>,
     pub word: Option<i64>,
     #[serde(default)]
     pub fields: Vec<RawFieldsPart>,
@@ -302,6 +313,7 @@ pub struct RawFieldsPart {
 pub struct RawStackDiagram {
     pub kind: String,
     pub title: Option<String>,
+    pub lang: Option<String>,
     #[serde(default)]
     pub stacks: Vec<RawStack>,
     #[serde(default)]

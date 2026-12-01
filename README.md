@@ -212,7 +212,7 @@ Roadmaps are covered by `timeline` periods (`start` + `end`); precise Gantt sche
 ### Output
 
 - **SVG is the primary output.** Vector-first, embeddable in documents, web, presentations, and PDFs.
-- **Every SVG is one accessible image**: `role="img"` on the root, the declaration's `title` (or the kind name) as `<title>`, and a text equivalent of the content in declaration order as `<desc>` — read by screen readers when the SVG is inlined. The same text comes from `describe()` for an `<img alt>`.
+- **Every SVG is one accessible image**: `role="img"` on the root, the declaration's `title` (or the kind name) as `<title>`, and a text equivalent of the content in declaration order as `<desc>` — read by screen readers when the SVG is inlined. The same text comes from `describe()` for an `<img alt>`. The text is written in the declaration's `lang` (`en`, the default, or `ko`): a Korean diagram sets `lang = "ko"` and gets `프로세스: 가 → 나.` instead of `Process: …`, with `lang` on the SVG root too.
 - Other formats (PNG, PDF rasterization) are downstream concerns, not part of the core engine.
 
 ### Distribution

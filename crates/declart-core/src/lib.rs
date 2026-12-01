@@ -38,7 +38,7 @@ pub(crate) mod parse;
 pub mod render;
 mod schema;
 
-pub use describe::{accessible_name, describe};
+pub use describe::{accessible_name, describe, Lang};
 pub use diagnostic::{Diagnostic, DiagnosticCode};
 pub use error::DeclartError;
 pub use limits::{limits, Capacity, SlotLimit, MAX_PROBED};

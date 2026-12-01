@@ -252,6 +252,7 @@ mod tests {
 
     fn make_diagram(title: Option<&str>) -> MatrixDiagram {
         MatrixDiagram {
+            lang: None,
             title: title.map(String::from),
             x_axis: "Importance".to_string(),
             y_axis: "Urgency".to_string(),
@@ -368,6 +369,7 @@ mod tests {
     #[test]
     fn render_primary_quadrant_has_stroke_and_bold() {
         let d = MatrixDiagram {
+            lang: None,
             title: None,
             x_axis: "X".to_string(),
             y_axis: "Y".to_string(),
@@ -414,6 +416,7 @@ mod tests {
     fn render_quadrant_status_emits_marker() {
         use crate::model::Status;
         let d = MatrixDiagram {
+            lang: None,
             title: None,
             x_axis: "X".to_string(),
             y_axis: "Y".to_string(),
@@ -456,6 +459,7 @@ mod tests {
     fn render_items_placed_in_quadrants() {
         use crate::model::{MatrixItem, Status};
         let d = MatrixDiagram {
+            lang: None,
             title: None,
             x_axis: "Share".to_string(),
             y_axis: "Growth".to_string(),
@@ -515,6 +519,7 @@ mod tests {
         // grid_w ≈ 425px. x_avail = 425 * 0.6 = 255. A 50-char label at 13px ≈ 350px → must scale/truncate.
         let long_label = "Return on Investment vs Market Capitalization Rate";
         let d = MatrixDiagram {
+            lang: None,
             title: None,
             x_axis: long_label.to_string(),
             y_axis: long_label.to_string(),

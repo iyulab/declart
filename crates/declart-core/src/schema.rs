@@ -143,6 +143,15 @@ pub fn schema(kind: &str, view: Option<&str>) -> Result<Schema, DeclartError> {
         });
     }
     fields.push(text("title", false, None));
+    fields.push(Field {
+        name: "lang",
+        ty: FieldType::Enum,
+        required: false,
+        values: crate::describe::Lang::TAGS.to_vec(),
+        note: Some(
+            "language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted",
+        ),
+    });
 
     let mut s = Schema {
         kind,

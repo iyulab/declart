@@ -61,6 +61,9 @@ pub enum FlowView {
 #[derive(Debug, Clone)]
 pub struct FlowDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub view: FlowView,
     pub items: Vec<FlowItem>,
 }
@@ -79,6 +82,9 @@ pub enum TierView {
 #[derive(Debug, Clone)]
 pub struct TierDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub view: TierView,
     pub items: Vec<Item>,
 }
@@ -109,6 +115,9 @@ pub struct HierarchyNode {
 #[derive(Debug, Clone)]
 pub struct HierarchyDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub effect: Option<String>,
     pub view: HierarchyView,
     pub nodes: Vec<HierarchyNode>,
@@ -151,6 +160,9 @@ pub struct MatrixItem {
 #[derive(Debug, Clone)]
 pub struct MatrixDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub x_axis: String,
     pub y_axis: String,
     /// Optional names for the two ends of each axis. An end without one is not labelled.
@@ -168,6 +180,9 @@ pub struct MatrixDiagram {
 #[derive(Debug, Clone)]
 pub struct HubSpokeDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub center: String,
     pub spokes: Vec<Item>,
 }
@@ -198,6 +213,9 @@ pub enum VennView {
 #[derive(Debug, Clone)]
 pub struct VennDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub view: VennView,
     pub sets: Vec<VennSet>,
     pub intersections: Vec<VennIntersection>,
@@ -247,6 +265,9 @@ pub enum TimelineView {
 #[derive(Debug, Clone)]
 pub struct TimelineDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub view: TimelineView,
     pub events: Vec<TimelineEvent>,
 }
@@ -302,6 +323,9 @@ pub struct ComparisonRow {
 #[derive(Debug, Clone)]
 pub struct ComparisonDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     /// Criteria / attributes / points in time.
     pub columns: Vec<ComparisonColumn>,
     /// The items compared.
@@ -339,6 +363,9 @@ pub struct FieldsPart {
 #[derive(Debug, Clone)]
 pub struct FieldsDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub word: Option<u64>,
     pub fields: Vec<FieldsPart>,
 }
@@ -347,6 +374,9 @@ pub struct FieldsDiagram {
 #[derive(Debug, Clone)]
 pub struct StackDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub stacks: Vec<Stack>,
 }
 
@@ -393,6 +423,9 @@ pub struct StateTransition {
 #[derive(Debug, Clone)]
 pub struct StateDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub states: Vec<StateNode>,
     pub transitions: Vec<StateTransition>,
 }
@@ -465,6 +498,9 @@ pub struct SystemLink {
 #[derive(Debug, Clone)]
 pub struct SystemDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub groups: Vec<SystemGroup>,
     pub nodes: Vec<SystemNode>,
     pub links: Vec<SystemLink>,
@@ -516,6 +552,7 @@ mod tests {
     #[test]
     fn matrix_diagram_holds_quadrants() {
         let d = MatrixDiagram {
+            lang: None,
             title: None,
             x_axis: "Effort".to_string(),
             y_axis: "Impact".to_string(),
@@ -539,6 +576,7 @@ mod tests {
     #[test]
     fn flow_diagram_holds_view_and_items() {
         let d = FlowDiagram {
+            lang: None,
             title: Some("PDCA".to_string()),
             view: FlowView::Cycle,
             items: vec![FlowItem {
@@ -566,6 +604,7 @@ mod tests {
     #[test]
     fn flow_diagram_holds_swimlane_view() {
         let d = FlowDiagram {
+            lang: None,
             title: None,
             view: FlowView::Swimlane,
             items: vec![
@@ -590,6 +629,7 @@ mod tests {
     #[test]
     fn tier_diagram_holds_view_and_items() {
         let d = TierDiagram {
+            lang: None,
             title: Some("Maslow".to_string()),
             view: TierView::Pyramid,
             items: vec![Item {
@@ -605,6 +645,7 @@ mod tests {
     #[test]
     fn hierarchy_diagram_holds_view_and_nodes() {
         let d = HierarchyDiagram {
+            lang: None,
             title: Some("Org".to_string()),
             effect: None,
             view: HierarchyView::OrgChart,
@@ -622,6 +663,7 @@ mod tests {
     #[test]
     fn state_diagram_holds_states_and_transitions() {
         let d = StateDiagram {
+            lang: None,
             title: Some("Order".to_string()),
             states: vec![
                 StateNode {

@@ -88,11 +88,17 @@ fn with_text_equivalent(svg: String, diagram: &Diagram) -> String {
     };
     let title = svg::escape_xml(&crate::describe::accessible_name(diagram));
     let desc = svg::escape_xml(&crate::describe::describe(diagram));
+    // A declared `lang` is on the root so a reader of the page switches voice and hyphenation
+    // for the diagram; a declaration without one adds nothing.
+    let lang = crate::describe::declared_lang(diagram)
+        .map(|tag| format!(" lang=\"{}\"", svg::escape_xml(tag)))
+        .unwrap_or_default();
     format!(
-        "{} role=\"img\">
+        "{}{} role=\"img\">
   <title>{}</title>
   <desc>{}</desc>{}",
         &svg[..open_end],
+        lang,
         title,
         desc,
         &svg[open_end + 1..]

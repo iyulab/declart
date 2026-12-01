@@ -130,6 +130,7 @@ mod tests {
 
     fn tier(view: TierView) -> TierDiagram {
         TierDiagram {
+            lang: None,
             title: None,
             view,
             items: vec![

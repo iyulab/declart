@@ -191,6 +191,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 | `kind` | enum | yes | `timeline` |
 | `view` | enum | no | `calendar`, `ordinal` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 
 **`events`** — 2 or more elements
 
@@ -217,6 +218,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 | `kind` | enum | yes | `timeline` |
 | `view` | enum | no | `calendar`, `ordinal` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 
 **`events`** — 2 or more elements
 

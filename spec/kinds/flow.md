@@ -173,6 +173,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 | `kind` | enum | yes | `flow` |
 | `view` | enum | no | `process`, `cycle`, `funnel`, `swimlane` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 
 **`items`** — 1 or more elements
 
@@ -191,6 +192,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 | `kind` | enum | yes | `flow` |
 | `view` | enum | no | `process`, `cycle`, `funnel`, `swimlane` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 
 **`items`** — 2 or more elements
 
@@ -209,6 +211,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 | `kind` | enum | yes | `flow` |
 | `view` | enum | no | `process`, `cycle`, `funnel`, `swimlane` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 
 **`items`** — 2 to 10 elements
 
@@ -227,6 +230,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 | `kind` | enum | yes | `flow` |
 | `view` | enum | no | `process`, `cycle`, `funnel`, `swimlane` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 
 **`items`** — 2 or more elements
 
