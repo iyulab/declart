@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.25.0
+
+Labels that fit: lines break at a separator before a word is split, a fishbone draws its title, `matrix` axis ends are named by the declaration, and `tier`, `state` and `venn` labels sit and fit where a reader expects them.
+
 - **Lines break at a separator before a word is split**: a label such as `보정계수·단가 적용` or `input/output stage` may now break after a middle dot, a slash or a comma, so the words on either side stay whole. A comma or slash between digits (`1,250,000`) never breaks.
 - **A fishbone diagram draws its `title`** when `effect` is given — the title was dropped. Without `effect` the title still labels the end of the spine, once.
 - **The npm packages carry a README** (`@iyulab/declart`, `@iyulab/declart-web`).
