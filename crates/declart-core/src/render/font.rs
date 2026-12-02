@@ -253,8 +253,17 @@ fn wrap(text: &str, font_size: f32, max_width: f32) -> Vec<String> {
     lines
 }
 
+/// Whether a line may break right after `separator` when `next` follows it without a space —
+/// a middle dot, a slash or a comma that joins two words. A comma or slash between digits
+/// (`1,250,000`, `3/4`) is part of the number.
+fn breaks_after(separator: char, before: Option<char>, next: char) -> bool {
+    let digits = before.is_some_and(|c| c.is_ascii_digit()) && next.is_ascii_digit();
+    matches!(separator, '\u{b7}' | '\u{30fb}') || (matches!(separator, '/' | ',') && !digits)
+}
+
 /// Splits `text` into units that may start a new line: a word with its trailing spaces,
-/// or a single character that breaks on its own (with the spaces after it).
+/// the part of a word up to a separator, or a single character that breaks on its own
+/// (with the spaces after it).
 fn break_tokens(text: &str) -> Vec<String> {
     let mut tokens: Vec<String> = Vec::new();
     let mut cur = String::new();
@@ -262,7 +271,12 @@ fn break_tokens(text: &str) -> Vec<String> {
         let after_space = cur.ends_with(' ') && c != ' ';
         let around_breakable =
             c != ' ' && (breaks_between(c) || cur.chars().last().is_some_and(breaks_between));
-        if !cur.is_empty() && (after_space || around_breakable) {
+        let mut tail = cur.chars().rev();
+        let after_separator = c != ' '
+            && tail
+                .next()
+                .is_some_and(|last| breaks_after(last, tail.next(), c));
+        if !cur.is_empty() && (after_space || around_breakable || after_separator) {
             tokens.push(std::mem::take(&mut cur));
         }
         cur.push(c);
@@ -336,6 +350,28 @@ mod tests {
                 assert!(words.contains(&w), "word broken: {:?} in {:?}", w, lines);
             }
         }
+    }
+
+    #[test]
+    fn fit_lines_breaks_after_a_separator_before_it_splits_a_word() {
+        // "A·B C" — the middle dot, the slash and a comma separate words that carry no space.
+        for (label, head, tail) in [
+            ("보정계수·단가 적용", "보정계수·", "단가 적용"),
+            ("보정계수/단가 적용", "보정계수/", "단가 적용"),
+            ("보정계수,단가 적용", "보정계수,", "단가 적용"),
+        ] {
+            let width = measure_text(&label.replace(" 적용", ""), 14.0) - 1.0;
+            let (lines, _) = fit_lines(label, 14.0, 10.0, width, 44.0);
+            assert_eq!(lines, vec![head.to_string(), tail.to_string()], "{label}");
+        }
+    }
+
+    #[test]
+    fn fit_lines_keeps_digit_groups_together() {
+        let label = "합계 1,250,000";
+        let width = measure_text("합계 1,250,", 14.0);
+        let (lines, _) = fit_lines(label, 14.0, 10.0, width, 44.0);
+        assert!(lines.iter().any(|l| l.contains("1,250,000")), "{:?}", lines);
     }
 
     #[test]

@@ -161,6 +161,10 @@ kind = "matrix"
 title = "Eisenhower Matrix"
 x_axis = "Importance"
 y_axis = "Urgency"
+x_low = "Low"      # optional: name the ends of an axis that has an order
+x_high = "High"    # an axis end that is not named is not labelled
+y_low = "Low"
+y_high = "High"
 
 [[quadrants]]
 label = "Do First"

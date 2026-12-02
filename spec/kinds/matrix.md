@@ -10,6 +10,10 @@ A two-by-two matrix diagram. Used for prioritization, strategy frameworks, and c
 | title      | no       | string         | Title rendered above the diagram                 |
 | x_axis     | yes      | string         | Label for the horizontal axis                    |
 | y_axis     | yes      | string         | Label for the vertical axis                      |
+| x_low      | no       | string         | Name of the left end of the horizontal axis (e.g. `"Low effort"`) |
+| x_high     | no       | string         | Name of the right end of the horizontal axis     |
+| y_low      | no       | string         | Name of the bottom end of the vertical axis      |
+| y_high     | no       | string         | Name of the top end of the vertical axis         |
 | quadrants  | yes      | array of 4     | Exactly 4 quadrants, in reading order            |
 | items      | no       | array of Item  | Optional items classified into quadrants (BCG/Gartner style) |
 
@@ -60,6 +64,12 @@ Beyond naming the four quadrants, you can classify items into them — the BCG g
   header when it has items).
 - `x_axis` is rendered below the horizontal center line.
 - `y_axis` is rendered to the left of the vertical center line, rotated 90°.
+- An axis end (`x_low`, `x_high`, `y_low`, `y_high`) is rendered at its end of the axis when the
+  declaration names it and not otherwise — the engine adds no "Low" / "High" of its own, so a matrix
+  whose axes have no order (a confusion matrix) says nothing about direction. A name longer than a
+  sixth of its axis is cut with "…" and reported as `label_truncated`.
+- A quadrant label too long for its cell wraps onto up to three lines, then shrinks, and is cut with
+  "…" only when it still does not fit.
 - Exactly 4 quadrants are required; more or fewer is a parse error.
 
 ## Example
@@ -132,7 +142,7 @@ A dash means the engine reports nothing for the slot up to 120 characters. That 
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `quadrants[].label` | 4 quadrants | — / — | — / — |
+| `quadrants[].label` | 4 quadrants | 36 / 54 | 72 / 100 |
 
 <!-- limits:end -->
 
@@ -149,6 +159,10 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 | `title` | string | no |  |
 | `x_axis` | string | yes |  |
 | `y_axis` | string | yes |  |
+| `x_low` | string | no |  |
+| `x_high` | string | no |  |
+| `y_low` | string | no |  |
+| `y_high` | string | no |  |
 
 **`quadrants`** — exactly 4 elements
 

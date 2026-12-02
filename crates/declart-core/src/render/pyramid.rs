@@ -9,6 +9,19 @@ const BOTTOM_PAD: f32 = 20.0;
 const PYRAMID_WIDTH: f32 = CANVAS_BASE_W - PADDING_H * 2.0;
 const CENTER_X: f32 = CANVAS_BASE_W / 2.0;
 const LEADER_GAP: f32 = 12.0;
+/// Room a status marker takes beside its label: the marker's width and a gap.
+const MARKER_SLOT: f32 = status::STATUS_MARKER_R * 2.0 + MARKER_GAP + 3.0;
+/// Gap between a status marker and its label.
+const MARKER_GAP: f32 = 4.0;
+
+/// The width a layer's status marker takes beside its label, or 0 for a layer without one.
+fn marker_room(item: &crate::model::Item) -> f32 {
+    if status::has_marker(&item.status) {
+        MARKER_SLOT
+    } else {
+        0.0
+    }
+}
 
 pub fn render(diagram: &ItemsDiagram, theme: &Theme) -> String {
     let n = diagram.items.len() as f32;
@@ -25,13 +38,11 @@ pub fn render(diagram: &ItemsDiagram, theme: &Theme) -> String {
         let top_width = PYRAMID_WIDTH * (i_f / n);
         let bottom_width = PYRAMID_WIDTH * ((i_f + 1.0) / n);
         let mid_width = (top_width + bottom_width) / 2.0;
-        let available_width = mid_width * 0.85;
-        if available_width > 0.0
-            && font::measure_text(&item.label, theme.typography.label_size_min) > available_width
-        {
+        let marker_w = marker_room(item);
+        if needs_leader_line(&item.label, mid_width, marker_w, theme) {
             let text_w = font::measure_text(&item.label, theme.typography.label_size);
             let right_edge = CENTER_X + mid_width / 2.0;
-            let needed = right_edge + LEADER_GAP + text_w + PADDING_H;
+            let needed = right_edge + LEADER_GAP + text_w + marker_w + PADDING_H;
             canvas_width = canvas_width.max(needed);
         }
     }
@@ -93,10 +104,12 @@ pub fn render(diagram: &ItemsDiagram, theme: &Theme) -> String {
         );
 
         let mid_width = (top_width + bottom_width) / 2.0;
-        let available_width = mid_width * 0.85;
+        let marker_w = marker_room(item);
+        // The marker sits beside the label inside the layer: a marker on the slanted edge hung over
+        // the edge and, in a narrow layer, over the label itself.
+        let available_width = (mid_width * 0.85 - marker_w).max(0.0);
 
-        let needs_leader = available_width > 0.0
-            && font::measure_text(&item.label, theme.typography.label_size_min) > available_width;
+        let needs_leader = needs_leader_line(&item.label, mid_width, marker_w, theme);
 
         if needs_leader {
             // Draw label outside the layer with a leader line on the right.
@@ -121,6 +134,9 @@ pub fn render(diagram: &ItemsDiagram, theme: &Theme) -> String {
                 theme.typography.label_size,
                 is_bold,
             );
+            // Marker just after the outside label.
+            let marker_cx = text_x + text_w / 2.0 + MARKER_GAP + status::STATUS_MARKER_R;
+            status::draw_marker_at(&mut builder, &item.status, marker_cx, center_y, theme);
         } else {
             let mut font_size = theme.typography.label_size;
             if available_width > 0.0 {
@@ -142,23 +158,33 @@ pub fn render(diagram: &ItemsDiagram, theme: &Theme) -> String {
             };
 
             let is_bold = matches!(&item.emphasis, Some(Emphasis::Primary));
+            // The label and its marker are centred together.
+            let label_cx = CENTER_X + marker_w / 2.0;
             builder.text_weighted(
-                CENTER_X,
+                label_cx,
                 center_y,
                 &label,
                 &text_color.to_hex(),
                 font_size,
                 is_bold,
             );
+            let label_w = font::measure_text(&label, font_size);
+            let marker_cx = label_cx - label_w / 2.0 - MARKER_GAP - status::STATUS_MARKER_R;
+            status::draw_marker_at(&mut builder, &item.status, marker_cx, center_y, theme);
         }
-
-        // Marker on the layer's right edge at its vertical center (trapezoid apex is too narrow
-        // for a corner marker; the right-edge midpoint stays inside every layer).
-        let marker_cx = CENTER_X + mid_width / 2.0 - status::STATUS_MARKER_R - 2.0;
-        status::draw_marker_at(&mut builder, &item.status, marker_cx, center_y, theme);
     }
 
     builder.build(theme.backdrop_fill().as_deref())
+}
+
+/// Whether a layer's label does not fit inside it even at the smallest size and goes outside, on
+/// a leader line. A layer too narrow to hold even its marker also puts its label outside.
+fn needs_leader_line(label: &str, mid_width: f32, marker_w: f32, theme: &Theme) -> bool {
+    let available = mid_width * 0.85 - marker_w;
+    if available <= 0.0 {
+        return marker_w > 0.0;
+    }
+    font::measure_text(label, theme.typography.label_size_min) > available
 }
 
 fn truncate_label(label: &str, available_width: f32, font_size: f32) -> String {
@@ -235,6 +261,81 @@ mod tests {
         let svg = render(&d, &DEFAULT_THEME);
         let count = svg.matches("<polygon").count();
         assert_eq!(count, 5);
+    }
+
+    /// The `cx`, `cy` of the first status circle in `svg`.
+    fn first_circle(svg: &str) -> (f32, f32) {
+        let num = |attr: &str| -> f32 {
+            let start = svg.find("<circle").expect("a circle")
+                + svg[svg.find("<circle").unwrap()..].find(attr).unwrap()
+                + attr.len();
+            svg[start..].split('"').next().unwrap().parse().unwrap()
+        };
+        (num("cx=\""), num("cy=\""))
+    }
+
+    #[test]
+    fn a_status_marker_stays_inside_its_layer_and_clear_of_the_label() {
+        use crate::model::Status;
+        // Every layer of a four-layer pyramid carries a marker; the first layer is the narrowest.
+        for (index, label) in [
+            "정점",
+            "핵심 서비스",
+            "플랫폼 공통 기능",
+            "인프라 · 보안 · 운영",
+        ]
+        .iter()
+        .enumerate()
+        {
+            let items = (0..4)
+                .map(|i| Item {
+                    label: if i == index {
+                        label.to_string()
+                    } else {
+                        format!("Layer {i}")
+                    },
+                    emphasis: None,
+                    status: if i == index {
+                        Some(Status::Success)
+                    } else {
+                        None
+                    },
+                })
+                .collect();
+            let svg = render(&ItemsDiagram { title: None, items }, &DEFAULT_THEME);
+            let (cx, cy) = first_circle(&svg);
+            let r = status::STATUS_MARKER_R;
+            // The layer's right edge at the marker's top (the narrowest row the marker touches).
+            let layer_top = PADDING_H + index as f32 * LAYER_HEIGHT;
+            let half = |y: f32| PYRAMID_WIDTH / 2.0 * ((y - PADDING_H) / (4.0 * LAYER_HEIGHT));
+            let edge_right = CENTER_X + half(cy - r);
+            let edge_left = CENTER_X - half(cy - r);
+            assert!(cy > layer_top && cy < layer_top + LAYER_HEIGHT);
+            assert!(
+                cx + r <= edge_right && cx - r >= edge_left,
+                "layer {index}: marker at {cx} spans {}..{} outside the layer {edge_left}..{edge_right}",
+                cx - r,
+                cx + r
+            );
+            // The label starts after the marker, not under it.
+            let label_x = svg
+                .find(&format!(">{label}<"))
+                .map(|at| &svg[..at])
+                .and_then(|head| head.rfind("<text x=\""))
+                .map(|at| {
+                    svg[at + 9..]
+                        .split('"')
+                        .next()
+                        .unwrap()
+                        .parse::<f32>()
+                        .unwrap()
+                })
+                .expect("the label");
+            assert!(
+                label_x > cx,
+                "layer {index}: the label is centred right of the marker"
+            );
+        }
     }
 
     #[test]

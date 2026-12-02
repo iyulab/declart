@@ -106,12 +106,23 @@ pub fn render(diagram: &VennDiagram, theme: &Theme) -> String {
             )
         };
 
-        builder.text(
+        // A set's own region is narrow — the crescent between the circles' centers for two sets —
+        // so a long name wraps (at most three lines), shrinks, and is cut with "…" only past that.
+        let region_w = if n == 2 { overlap * 0.9 } else { r * 0.9 };
+        let (lines, size) = font::fit_lines(
+            &diagram.sets[i].label,
+            SET_LABEL_SIZE,
+            theme.typography.label_size_min,
+            region_w,
+            r * 0.6,
+        );
+        builder.text_lines(
             label_x,
             label_y,
-            &diagram.sets[i].label,
+            &lines,
             &theme.title_color.to_hex(),
-            SET_LABEL_SIZE,
+            size,
+            None,
         );
     }
 
@@ -145,13 +156,16 @@ pub fn render(diagram: &VennDiagram, theme: &Theme) -> String {
             (lx, ly)
         };
 
-        let available = r * 0.7;
-        let mut fs = INTERSECTION_LABEL_SIZE;
-        let tw = font::measure_text(&intersection.label, fs);
-        if tw > available && available > 0.0 {
-            fs = (fs * available / tw).max(theme.typography.label_size_min);
-        }
-        builder.text(lx, ly, &intersection.label, &theme.title_color.to_hex(), fs);
+        // The lens of two circles is wide at its middle; the regions of a three-set figure are not.
+        let available = if n == 2 { r * 1.1 } else { r * 0.7 };
+        let (lines, fs) = font::fit_lines(
+            &intersection.label,
+            INTERSECTION_LABEL_SIZE,
+            theme.typography.label_size_min,
+            available,
+            r * 0.6,
+        );
+        builder.text_lines(lx, ly, &lines, &theme.title_color.to_hex(), fs, None);
     }
 
     builder.build(theme.backdrop_fill().as_deref())
@@ -195,6 +209,22 @@ mod tests {
         let svg = render(&d, &DEFAULT_THEME);
         assert!(svg.contains(">A<") || svg.contains("\"A\"") || svg.contains(">A "));
         assert!(svg.contains("A ∩ B"));
+    }
+
+    #[test]
+    fn long_set_and_intersection_labels_are_fitted_and_reported() {
+        let mut d = make_two_set(None);
+        d.sets[0].label = "가나다라 마바사아 ".repeat(8);
+        let (svg, diagnostics) = crate::diagnostic::collect(|| render(&d, &DEFAULT_THEME));
+        // Wrapped onto lines rather than drawn as one line across the canvas edge …
+        assert!(svg.contains("<tspan"), "a long set label wraps");
+        // … and what still did not fit is reported.
+        assert!(
+            diagnostics
+                .iter()
+                .any(|x| x.code == crate::DiagnosticCode::LabelTruncated),
+            "{diagnostics:?}"
+        );
     }
 
     #[test]

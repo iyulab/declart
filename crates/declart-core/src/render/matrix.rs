@@ -7,6 +7,15 @@ const PADDING: f32 = 50.0;
 const AXIS_LABEL_SIZE: f32 = 13.0;
 const AXIS_DIRECTION_SIZE: f32 = 9.0;
 const AXIS_LINE_W: f32 = 2.0;
+/// Share of an axis's length one end name may take — two ends and the axis name fit side by side.
+const AXIS_END_SHARE: f32 = 0.15;
+
+/// An axis end name cut to `max_width`, and the width it takes.
+fn axis_end(text: &str, max_width: f32) -> (String, f32) {
+    let text = font::truncate_text(text, AXIS_DIRECTION_SIZE, max_width);
+    let width = font::measure_text(&text, AXIS_DIRECTION_SIZE);
+    (text, width)
+}
 
 pub fn render(diagram: &MatrixDiagram, theme: &Theme) -> String {
     let title_h = if diagram.title.is_some() {
@@ -83,22 +92,17 @@ pub fn render(diagram: &MatrixDiagram, theme: &Theme) -> String {
             .collect();
 
         if cell_items.is_empty() {
-            // Label-only quadrant: centered label (backward-compatible behavior).
+            // Label-only quadrant: a label that does not fit on one line wraps (at most three
+            // lines), shrinks toward the minimum size, and is cut with "…" only past that.
             let cy = (y1 + y2) / 2.0;
-            let cell_w = (x2 - x1) * 0.85;
-            let mut font_size = theme.typography.label_size;
-            let text_w = font::measure_text(&quadrant.label, font_size);
-            if text_w > cell_w && cell_w > 0.0 {
-                font_size = (font_size * cell_w / text_w).max(theme.typography.label_size_min);
-            }
-            builder.text_weighted(
-                cx,
-                cy,
+            let (lines, font_size) = font::fit_lines(
                 &quadrant.label,
-                &text_color.to_hex(),
-                font_size,
-                bold,
+                theme.typography.label_size,
+                theme.typography.label_size_min,
+                (x2 - x1) * 0.85,
+                (y2 - y1) * 0.7,
             );
+            builder.text_lines(cx, cy, &lines, &text_color.to_hex(), font_size, Some(bold));
         } else {
             // Quadrant with items: label becomes a top header, items listed below.
             let header_w = (x2 - x1) * 0.9;
@@ -180,14 +184,29 @@ pub fn render(diagram: &MatrixDiagram, theme: &Theme) -> String {
         label_color,
         x_fs,
     );
-    builder.text(grid_left, x_label_y, "Low", dir_color, AXIS_DIRECTION_SIZE);
-    builder.text(
-        grid_right,
-        x_label_y,
-        "High",
-        dir_color,
-        AXIS_DIRECTION_SIZE,
-    );
+    // An axis end is named only when the declaration names it; each name sits at its end of the
+    // axis, inside the grid's span, and is cut with "…" past a sixth of the axis length.
+    let x_end_max = grid_w * AXIS_END_SHARE;
+    if let Some(low) = &diagram.x_low {
+        let (text, w) = axis_end(low, x_end_max);
+        builder.text(
+            grid_left + w / 2.0,
+            x_label_y,
+            &text,
+            dir_color,
+            AXIS_DIRECTION_SIZE,
+        );
+    }
+    if let Some(high) = &diagram.x_high {
+        let (text, w) = axis_end(high, x_end_max);
+        builder.text(
+            grid_right - w / 2.0,
+            x_label_y,
+            &text,
+            dir_color,
+            AXIS_DIRECTION_SIZE,
+        );
+    }
 
     // Y-axis: rotated label with scale/truncation + Low/High at grid edges
     let y_avail = grid_h * 0.7;
@@ -202,14 +221,29 @@ pub fn render(diagram: &MatrixDiagram, theme: &Theme) -> String {
         diagram.y_axis.clone()
     };
     builder.text_rotated(y_label_x, y_label_y, &y_label, label_color, y_fs, -90.0);
-    builder.text(
-        y_label_x,
-        grid_bottom,
-        "Low",
-        dir_color,
-        AXIS_DIRECTION_SIZE,
-    );
-    builder.text(y_label_x, grid_top, "High", dir_color, AXIS_DIRECTION_SIZE);
+    let y_end_max = grid_h * AXIS_END_SHARE;
+    if let Some(low) = &diagram.y_low {
+        let (text, w) = axis_end(low, y_end_max);
+        builder.text_rotated(
+            y_label_x,
+            grid_bottom - w / 2.0,
+            &text,
+            dir_color,
+            AXIS_DIRECTION_SIZE,
+            -90.0,
+        );
+    }
+    if let Some(high) = &diagram.y_high {
+        let (text, w) = axis_end(high, y_end_max);
+        builder.text_rotated(
+            y_label_x,
+            grid_top + w / 2.0,
+            &text,
+            dir_color,
+            AXIS_DIRECTION_SIZE,
+            -90.0,
+        );
+    }
 
     builder.build(theme.backdrop_fill().as_deref())
 }
@@ -225,6 +259,10 @@ mod tests {
             title: title.map(String::from),
             x_axis: "Importance".to_string(),
             y_axis: "Urgency".to_string(),
+            x_low: None,
+            x_high: None,
+            y_low: None,
+            y_high: None,
             quadrants: vec![
                 Item {
                     label: "Do First".to_string(),
@@ -275,14 +313,51 @@ mod tests {
         let svg = render(&d, &DEFAULT_THEME);
         assert!(svg.contains("Importance"));
         assert!(svg.contains("Urgency"));
-        // Direction indicators
+    }
+
+    #[test]
+    fn axis_ends_are_drawn_only_when_declared() {
+        // No ends declared: no "Low" / "High" invented by the engine.
+        let svg = render(&make_diagram(None), &DEFAULT_THEME);
+        assert!(!svg.contains(">Low<") && !svg.contains(">High<"));
+
+        let mut d = make_diagram(None);
+        d.x_low = Some("Minor".to_string());
+        d.x_high = Some("Critical".to_string());
+        d.y_low = Some("Later".to_string());
+        d.y_high = Some("Now".to_string());
+        let svg = render(&d, &DEFAULT_THEME);
+        for end in ["Minor", "Critical", "Later", "Now"] {
+            assert_eq!(svg.matches(&format!(">{end}<")).count(), 1, "{end}");
+        }
+        // One end alone is drawn alone.
+        let mut d = make_diagram(None);
+        d.x_high = Some("Critical".to_string());
+        let svg = render(&d, &DEFAULT_THEME);
+        assert!(svg.contains(">Critical<") && !svg.contains(">Minor<"));
+    }
+
+    #[test]
+    fn a_long_axis_end_is_cut_and_reported() {
+        let mut d = make_diagram(None);
+        d.x_high = Some("가".repeat(40));
+        let (svg, diagnostics) = crate::diagnostic::collect(|| render(&d, &DEFAULT_THEME));
+        assert!(!svg.contains(&"가".repeat(40)));
+        assert!(diagnostics
+            .iter()
+            .any(|x| x.code == crate::DiagnosticCode::LabelTruncated));
+    }
+
+    #[test]
+    fn a_long_quadrant_label_stays_inside_its_cell() {
+        let mut d = make_diagram(None);
+        d.quadrants[0].label = "가나다라 ".repeat(20);
+        let (svg, diagnostics) = crate::diagnostic::collect(|| render(&d, &DEFAULT_THEME));
+        // Wrapped onto lines (a `tspan` per line), and anything that still did not fit is reported.
+        assert!(svg.contains("<tspan"), "a long quadrant label wraps");
         assert!(
-            svg.matches(">Low<").count() >= 2,
-            "should have Low indicator for both axes"
-        );
-        assert!(
-            svg.matches(">High<").count() >= 2,
-            "should have High indicator for both axes"
+            !diagnostics.is_empty(),
+            "a label that needed fitting is reported"
         );
     }
 
@@ -300,6 +375,10 @@ mod tests {
             title: None,
             x_axis: "X".to_string(),
             y_axis: "Y".to_string(),
+            x_low: None,
+            x_high: None,
+            y_low: None,
+            y_high: None,
             quadrants: vec![
                 Item {
                     label: "Primary".to_string(),
@@ -342,6 +421,10 @@ mod tests {
             title: None,
             x_axis: "X".to_string(),
             y_axis: "Y".to_string(),
+            x_low: None,
+            x_high: None,
+            y_low: None,
+            y_high: None,
             quadrants: vec![
                 Item {
                     label: "Q1".to_string(),
@@ -380,6 +463,10 @@ mod tests {
             title: None,
             x_axis: "Share".to_string(),
             y_axis: "Growth".to_string(),
+            x_low: None,
+            x_high: None,
+            y_low: None,
+            y_high: None,
             quadrants: vec![
                 Item {
                     label: "Question Marks".to_string(),
@@ -435,6 +522,10 @@ mod tests {
             title: None,
             x_axis: long_label.to_string(),
             y_axis: long_label.to_string(),
+            x_low: None,
+            x_high: None,
+            y_low: None,
+            y_high: None,
             quadrants: vec![
                 Item {
                     label: "Q1".to_string(),

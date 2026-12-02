@@ -128,6 +128,11 @@ pub struct MatrixDiagram {
     pub title: Option<String>,
     pub x_axis: String,
     pub y_axis: String,
+    /// Optional names for the two ends of each axis. An end without one is not labelled.
+    pub x_low: Option<String>,
+    pub x_high: Option<String>,
+    pub y_low: Option<String>,
+    pub y_high: Option<String>,
     /// Exactly 4 quadrants: [top-left, top-right, bottom-left, bottom-right].
     pub quadrants: Vec<Item>,
     /// Optional items classified into quadrants (BCG/Gartner style). Empty for label-only matrices.
@@ -421,6 +426,10 @@ mod tests {
             title: None,
             x_axis: "Effort".to_string(),
             y_axis: "Impact".to_string(),
+            x_low: None,
+            x_high: None,
+            y_low: None,
+            y_high: None,
             quadrants: (0..4)
                 .map(|i| Item {
                     label: format!("Q{}", i + 1),

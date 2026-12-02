@@ -24,6 +24,10 @@ const LANE_BASE: f32 = 14.0;
 const LANE_STEP: f32 = 40.0;
 /// Distance from an arc apex to the centre of its label.
 const LABEL_RISE: f32 = 12.0;
+/// Room kept on both sides of a trigger label set on a straight transition, beside the circles.
+const INLINE_MARGIN: f32 = 16.0;
+/// Clearance between a straight transition's line and the foot of its label.
+const INLINE_CLEARANCE: f32 = 3.0;
 /// Clearance kept between two labels in the same lane.
 const LABEL_CLEARANCE: f32 = 10.0;
 /// Angle, from the horizontal, at which an arc leaves and enters a node.
@@ -241,7 +245,7 @@ fn layout(d: &StateDiagram, theme: &Theme) -> Layout {
     for t in &transitions {
         if t.from != t.to && t.from.abs_diff(t.to) == 1 {
             let k = t.from.min(t.to);
-            gaps[k] = gaps[k].max(label_w(t).min(NODE_GAP_MAX));
+            gaps[k] = gaps[k].max((label_w(t) + INLINE_MARGIN).min(NODE_GAP_MAX));
         }
     }
     if let Some(i) = init_idx {
@@ -380,10 +384,17 @@ fn layout(d: &StateDiagram, theme: &Theme) -> Layout {
         let Some(trigger) = &e.trigger else { continue };
         let w = font::measure_text(trigger, label_size);
         let mid = (nodes[e.from].cx + nodes[e.to].cx) / 2.0;
-        let apex = lane_height(e.lane) + LABEL_RISE;
+        // A straight transition's trigger sits on its own line when it fits between the circles;
+        // one that does not fit is raised over them like an arc's.
+        let between = (nodes[e.to].cx - nodes[e.from].cx).abs() - nodes[e.from].r - nodes[e.to].r;
+        let rise = if matches!(e.shape, Shape::Straight) && w + INLINE_MARGIN / 2.0 <= between {
+            label_size / 2.0 + INLINE_CLEARANCE
+        } else {
+            lane_height(e.lane) + LABEL_RISE
+        };
         let y = match e.side {
-            Side::Above => row_y - apex,
-            Side::Below => row_y + apex,
+            Side::Above => row_y - rise,
+            Side::Below => row_y + rise,
         };
         e.label = Some((mid, y, w));
     }
@@ -655,6 +666,24 @@ mod tests {
     fn a_lone_adjacent_transition_stays_a_straight_line() {
         let svg = render(&two_state(), &DEFAULT_THEME);
         assert!(!svg.contains("<path"), "{svg}");
+    }
+
+    #[test]
+    fn a_straight_transitions_trigger_sits_on_its_line_between_the_circles() {
+        let mut d = two_state();
+        d.transitions[0].trigger = Some("실패 임계 초과".to_string());
+        let l = layout(&d, &DEFAULT_THEME);
+        let edge = &l.edges[0];
+        let (x, y, w) = edge.label.expect("a trigger label");
+        // Close above the line, not raised over the circles like an arc's label.
+        assert!(
+            l.row_y - y > 0.0 && l.row_y - y < l.label_size + INLINE_CLEARANCE + 4.0,
+            "label {} px above the line",
+            l.row_y - y
+        );
+        // And clear of both circles.
+        let (from, to) = (&l.nodes[edge.from], &l.nodes[edge.to]);
+        assert!(x - w / 2.0 >= from.cx + from.r && x + w / 2.0 <= to.cx - to.r);
     }
 
     #[test]

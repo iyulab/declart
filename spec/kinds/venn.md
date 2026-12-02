@@ -58,8 +58,8 @@ A dash means the engine reports nothing for the slot up to 120 characters. That 
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `sets[].label` | 2 sets | — / — | — / — |
-| `intersections[].label` | 2 sets | — / — | — / — |
+| `sets[].label` | 2 sets | 15 / 21 | 28 / 44 |
+| `intersections[].label` | 2 sets | 42 / 51 | 81 / 99 |
 
 <!-- limits:end -->
 

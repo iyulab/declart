@@ -30,6 +30,14 @@ fn marker_style(status: &Option<Status>, theme: &Theme) -> Option<(String, Shape
     }
 }
 
+/// Whether a status draws a marker at all (`normal` and an absent status do not).
+pub(crate) fn has_marker(status: &Option<Status>) -> bool {
+    matches!(
+        status,
+        Some(Status::Success) | Some(Status::Warning) | Some(Status::Critical)
+    )
+}
+
 /// Draws a status badge centered at `(cx, cy)`.
 ///
 /// The badge is a filled shape ringed with the background color so it reads as a distinct marker
