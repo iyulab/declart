@@ -9,6 +9,8 @@ const BOTTOM_PAD: f32 = 20.0;
 const PYRAMID_WIDTH: f32 = CANVAS_BASE_W - PADDING_H * 2.0;
 const CENTER_X: f32 = CANVAS_BASE_W / 2.0;
 const LEADER_GAP: f32 = 12.0;
+/// Clear space between the end of a leader line and the first glyph of the label it points to.
+const LEADER_TEXT_GAP: f32 = 4.0;
 /// Room a status marker takes beside its label: the marker's width and a gap.
 const MARKER_SLOT: f32 = status::STATUS_MARKER_R * 2.0 + MARKER_GAP + 3.0;
 /// Gap between a status marker and its label.
@@ -42,7 +44,7 @@ pub fn render(diagram: &ItemsDiagram, theme: &Theme) -> String {
         if needs_leader_line(&item.label, mid_width, marker_w, theme) {
             let text_w = font::measure_text(&item.label, theme.typography.label_size);
             let right_edge = CENTER_X + mid_width / 2.0;
-            let needed = right_edge + LEADER_GAP + text_w + marker_w + PADDING_H;
+            let needed = right_edge + LEADER_GAP + LEADER_TEXT_GAP + text_w + marker_w + PADDING_H;
             canvas_width = canvas_width.max(needed);
         }
     }
@@ -115,7 +117,7 @@ pub fn render(diagram: &ItemsDiagram, theme: &Theme) -> String {
             // Draw label outside the layer with a leader line on the right.
             let right_edge = CENTER_X + mid_width / 2.0;
             let text_w = font::measure_text(&item.label, theme.typography.label_size);
-            let text_x = right_edge + LEADER_GAP + text_w / 2.0;
+            let text_x = right_edge + LEADER_GAP + LEADER_TEXT_GAP + text_w / 2.0;
             let leader_color = &theme.title_color.to_hex();
             builder.line(
                 right_edge,
@@ -390,6 +392,40 @@ mod tests {
         assert!(
             svg.contains("<line"),
             "leader line element should be present"
+        );
+    }
+
+    #[test]
+    fn leader_line_stops_short_of_the_label_it_points_to() {
+        let d = ItemsDiagram {
+            title: None,
+            items: (0..7)
+                .map(|i| Item {
+                    label: if i == 0 {
+                        "Self-Actualization".to_string()
+                    } else {
+                        format!("Layer {}", i)
+                    },
+                    emphasis: None,
+                    status: None,
+                })
+                .collect(),
+        };
+        let svg = render(&d, &DEFAULT_THEME);
+        let attr = |tag_start: &str, name: &str| -> f32 {
+            let from = svg.find(tag_start).expect("tag present");
+            let tag = &svg[from..from + svg[from..].find('>').unwrap()];
+            let key = format!("{name}=\"");
+            let v = tag.find(&key).expect("attribute present") + key.len();
+            tag[v..v + tag[v..].find('"').unwrap()].parse().unwrap()
+        };
+        let line_end = attr("<line", "x2");
+        let label_x = attr("<text x=\"", "x");
+        let label_w = font::measure_text("Self-Actualization", DEFAULT_THEME.typography.label_size);
+        let label_left = label_x - label_w / 2.0;
+        assert!(
+            label_left - line_end >= 3.0,
+            "a leader line ends at {line_end} and the label starts at {label_left} — the line must stop a few px short of the first glyph"
         );
     }
 

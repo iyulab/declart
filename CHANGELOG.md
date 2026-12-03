@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- **A tier layer's leader line stops short of the label it points to.** The line ended exactly where the outside label's first glyph began, so it touched the letter; it now leaves a small gap, and the canvas that grows for such a label grows by the same amount.
+
 ## v0.25.0
 
 Labels that fit: lines break at a separator before a word is split, a fishbone draws its title, `matrix` axis ends are named by the declaration, and `tier`, `state` and `venn` labels sit and fit where a reader expects them.
