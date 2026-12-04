@@ -6,6 +6,7 @@
 
 - **A long title stays inside the picture.** Every kind drew its `title` on one line whatever its length, so on a narrow diagram a title of about forty letters ran past both edges and was clipped, with no diagnostic. A title wider than the canvas is now set a little smaller, then on two lines, and is cut with "…" only when that is still too long (`label_truncated`; `declart validate --strict` fails on it). `limits` gives a capacity for `title` in every kind. Titles that fitted are drawn as before.
 - **A `swimlane` actor's name stays inside its lane.** A long name ran over the next lane; it now wraps and shrinks, is reported when cut, and `limits` gives a capacity for `items[].actor`.
+- **Korean and Japanese text is drawn in a sans-serif font.** The SVG named only Noto Sans, which has no Hangul or kana, so the viewer picked any font that has them, and `--format png` often ended in a serif. A picture with Hangul or kana now names the fonts of that script too (Noto Sans KR / JP, Noto Sans CJK, Apple SD Gothic Neo, Hiragino Sans, Malgun Gothic, Yu Gothic, Meiryo), and PNG export follows the list. Ideographs alone do not say which language they are in, so that choice is still the viewer's. `font-family` is now written once, on the root `<svg>`, instead of on every `<text>`.
 - **A tier layer's leader line stops short of the label it points to.** The line ended exactly where the outside label's first glyph began, so it touched the letter; it now leaves a small gap, and the canvas that grows for such a label grows by the same amount.
 
 ## v0.25.0

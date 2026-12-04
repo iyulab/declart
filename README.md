@@ -84,7 +84,7 @@ Export to PNG:
 
 ```bash
 declart render maslow.toml --format png
-# writes maslow.png
+# writes maslow.png — text is drawn with the fonts installed on this machine
 ```
 
 Watch and auto-rebuild on changes:

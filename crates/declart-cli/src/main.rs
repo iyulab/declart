@@ -295,6 +295,7 @@ fn svg_to_png(svg_str: &str) -> Result<Vec<u8>> {
     use resvg::{tiny_skia, usvg};
     let mut opts = usvg::Options::default();
     opts.fontdb_mut().load_system_fonts();
+    opts.font_resolver = fonts_as_named(font_families(svg_str));
     let tree = usvg::Tree::from_str(svg_str, &opts)?;
     let size = tree.size().to_int_size();
     let mut pixmap = tiny_skia::Pixmap::new(size.width(), size.height())
@@ -305,6 +306,68 @@ fn svg_to_png(svg_str: &str) -> Result<Vec<u8>> {
         &mut pixmap.as_mut(),
     );
     Ok(pixmap.encode_png()?)
+}
+
+/// The families the SVG's root names, in order.
+fn font_families(svg_str: &str) -> Vec<String> {
+    svg_str
+        .split_once("font-family=\"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map(|(list, _)| list.split(',').map(|f| f.trim().to_string()).collect())
+        .unwrap_or_default()
+}
+
+/// The installed face of `family` drawn at about `weight`, if there is one. resvg draws a variable
+/// font at its default weight, which for Noto Sans KR is the thinnest, so a family that only has
+/// such a face is passed over for the next one in the list.
+fn face_at_weight(
+    db: &resvg::usvg::fontdb::Database,
+    family: &str,
+    weight: u16,
+) -> Option<resvg::usvg::fontdb::ID> {
+    use resvg::usvg::fontdb;
+    let id = db.query(&fontdb::Query {
+        families: &[fontdb::Family::Name(family)],
+        weight: fontdb::Weight(weight),
+        ..Default::default()
+    })?;
+    (db.face(id)?.weight.0.abs_diff(weight) <= 100).then_some(id)
+}
+
+/// Picks fonts from the list the SVG names, as a browser does: for a text, the first family that is
+/// installed; for a character that font lacks, the first one that has it. Only when none does is
+/// any installed font taken — usvg on its own goes straight to that, and may end up with a serif.
+fn fonts_as_named(families: Vec<String>) -> resvg::usvg::FontResolver<'static> {
+    use resvg::usvg::{FontFamily, FontResolver};
+    let default_font = FontResolver::default_font_selector();
+    let any_font = FontResolver::default_fallback_selector();
+    FontResolver {
+        select_font: Box::new(move |font, db| {
+            font.families()
+                .iter()
+                .find_map(|family| match family {
+                    FontFamily::Named(name) => face_at_weight(db, name, font.weight()),
+                    _ => None,
+                })
+                .or_else(|| default_font(font, db))
+        }),
+        select_fallback: Box::new(move |c, used, db| {
+            let weight = db.face(*used.first()?)?.weight.0;
+            families
+                .iter()
+                .filter_map(|family| face_at_weight(db, family, weight))
+                .filter(|id| !used.contains(id))
+                .collect::<Vec<_>>()
+                .into_iter()
+                .find_map(|id| {
+                    // Whether a face has a character is not public API, so ask usvg about this one.
+                    let others = db.faces().map(|f| f.id).filter(|other| *other != id);
+                    let all_but: Vec<_> = used.iter().copied().chain(others).collect();
+                    any_font(c, &all_but, db)
+                })
+                .or_else(|| any_font(c, used, db))
+        }),
+    }
 }
 
 fn resolve_theme(name: &str, transparent: bool) -> Result<Theme> {
@@ -652,6 +715,24 @@ fn has_explicit_view(content: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn png_fonts_come_from_the_list_the_svg_names() {
+        let model = declart_core::parse(
+            "kind = \"tier\"
+[[items]]
+label = \"목표\"
+[[items]]
+label = \"측정\"
+",
+        )
+        .unwrap();
+        let svg = declart_core::render(&model, Theme::by_name("default")).unwrap();
+        let families = font_families(&svg);
+        assert_eq!(families.first().unwrap(), "Noto Sans");
+        assert!(families.iter().any(|f| f == "Malgun Gothic"));
+        assert_eq!(families.last().unwrap(), "sans-serif");
+    }
 
     #[test]
     fn every_kind_has_a_valid_init_template() {

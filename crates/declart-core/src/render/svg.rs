@@ -203,7 +203,7 @@ impl SvgBuilder {
 
     pub fn text(&mut self, x: f32, y: f32, content: &str, fill: &str, font_size: f32) {
         self.elements.push(format!(
-            r#"<text x="{:.1}" y="{:.1}" fill="{}" font-size="{:.1}" font-family="Noto Sans, sans-serif" text-anchor="middle" dominant-baseline="middle">{}</text>"#,
+            r#"<text x="{:.1}" y="{:.1}" fill="{}" font-size="{:.1}" text-anchor="middle" dominant-baseline="middle">{}</text>"#,
             x, y, fill, font_size, escape_xml(content)
         ));
     }
@@ -219,7 +219,7 @@ impl SvgBuilder {
     ) {
         let weight = if bold { "bold" } else { "normal" };
         self.elements.push(format!(
-            r#"<text x="{:.1}" y="{:.1}" fill="{}" font-size="{:.1}" font-family="Noto Sans, sans-serif" font-weight="{}" text-anchor="middle" dominant-baseline="middle">{}</text>"#,
+            r#"<text x="{:.1}" y="{:.1}" fill="{}" font-size="{:.1}" font-weight="{}" text-anchor="middle" dominant-baseline="middle">{}</text>"#,
             x, y, fill, font_size, weight, escape_xml(content)
         ));
     }
@@ -265,7 +265,7 @@ impl SvgBuilder {
             })
             .collect();
         self.elements.push(format!(
-            r#"<text x="{:.1}" y="{:.1}" fill="{}" font-size="{:.1}" font-family="Noto Sans, sans-serif"{} text-anchor="middle" dominant-baseline="middle">{}</text>"#,
+            r#"<text x="{:.1}" y="{:.1}" fill="{}" font-size="{:.1}"{} text-anchor="middle" dominant-baseline="middle">{}</text>"#,
             x, y, fill, font_size, weight, spans
         ));
     }
@@ -292,7 +292,7 @@ impl SvgBuilder {
         degrees: f32,
     ) {
         self.elements.push(format!(
-            r#"<text x="{:.1}" y="{:.1}" fill="{}" font-size="{:.1}" font-family="Noto Sans, sans-serif" text-anchor="middle" dominant-baseline="middle" transform="rotate({:.1},{:.1},{:.1})">{}</text>"#,
+            r#"<text x="{:.1}" y="{:.1}" fill="{}" font-size="{:.1}" text-anchor="middle" dominant-baseline="middle" transform="rotate({:.1},{:.1},{:.1})">{}</text>"#,
             x, y, fill, font_size, degrees, x, y, escape_xml(content)
         ));
     }
@@ -306,14 +306,39 @@ impl SvgBuilder {
             None => String::new(),
         };
         format!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0}" height="{h:.0}" viewBox="0 0 {w:.0} {h:.0}">
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0}" height="{h:.0}" viewBox="0 0 {w:.0} {h:.0}" font-family="{family}">
   {backdrop}{el}
 </svg>"#,
             w = self.width,
             h = self.height,
+            family = font_stack(&elements),
             backdrop = backdrop,
             el = elements,
         )
+    }
+}
+
+/// The `font-family` of a picture whose text is `text`. Noto Sans, which the layout is measured
+/// with, has no Hangul or kana, so a picture that uses them also names the fonts that do, on
+/// Linux, macOS and Windows; without that the viewer picks any font that has the character.
+///
+/// Ideographs alone do not say which language they are in, and the same character is drawn
+/// differently in each, so that choice stays with the viewer, which knows the page's language.
+fn font_stack(text: &str) -> &'static str {
+    let mut kana = false;
+    for c in text.chars() {
+        match c as u32 {
+            0x1100..=0x11FF | 0x3131..=0x318E | 0xA960..=0xA97F | 0xAC00..=0xD7FF => {
+                return "Noto Sans, Noto Sans KR, Noto Sans CJK KR, Apple SD Gothic Neo, Malgun Gothic, sans-serif";
+            }
+            0x3041..=0x309F | 0x30A1..=0x30FA | 0x30FC..=0x30FF | 0xFF66..=0xFF9D => kana = true,
+            _ => {}
+        }
+    }
+    if kana {
+        "Noto Sans, Noto Sans JP, Noto Sans CJK JP, Hiragino Sans, Yu Gothic, Meiryo, sans-serif"
+    } else {
+        "Noto Sans, sans-serif"
     }
 }
 
@@ -334,6 +359,24 @@ mod tests {
         let builder = SvgBuilder::new(100.0, 100.0);
         let svg = builder.build(Some("#ffffff"));
         assert!(svg.contains("xmlns=\"http://www.w3.org/2000/svg\""));
+    }
+
+    #[test]
+    fn the_font_stack_names_a_font_for_the_script_in_the_picture() {
+        let family = |label: &str| {
+            let mut b = SvgBuilder::new(100.0, 100.0);
+            b.text(10.0, 10.0, "API", "#000000", 14.0);
+            b.text(10.0, 30.0, label, "#000000", 14.0);
+            let svg = b.build(None);
+            assert_eq!(svg.matches("font-family").count(), 1);
+            let start = svg.find("font-family=\"").unwrap() + 13;
+            svg[start..start + svg[start..].find('"').unwrap()].to_string()
+        };
+        assert_eq!(family("Plan · 100%"), "Noto Sans, sans-serif");
+        assert_eq!(family("計画"), "Noto Sans, sans-serif");
+        assert!(family("계획").contains("Malgun Gothic"));
+        assert!(family("計画を立てる").contains("Hiragino Sans"));
+        assert!(family("カナ 한글").contains("Malgun Gothic"));
     }
 
     #[test]
