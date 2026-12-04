@@ -11,9 +11,10 @@ use crate::parse::{
     checked_view, names, COMPARISON_MAX_COLUMNS, COMPARISON_MAX_ROWS, CYCLE_MIN_ITEMS, EMPHASES,
     FISHBONE_MAX_CATEGORIES, FISHBONE_MIN_CATEGORIES, FUNNEL_MAX_ITEMS, FUNNEL_MIN_ITEMS,
     HUB_SPOKE_MIN_SPOKES, KINDS, LINK_DIRECTIONS, LINK_RELATIONS, MATRIX_QUADRANT_COUNT,
-    MAX_ITEMS_PER_QUADRANT, QUADRANT_POSITIONS, STATE_MIN_STATES, STATE_ROLES, STATUSES,
-    SWIMLANE_MIN_ACTORS, SYSTEM_MAX_GROUPS, SYSTEM_MAX_LINKS, SYSTEM_MAX_NODES, SYSTEM_MIN_NODES,
-    SYSTEM_ROLES, TIMELINE_MIN_EVENTS, TRANSITION_KINDS, VENN_MAX_SETS, VENN_MIN_SETS,
+    MAX_ITEMS_PER_QUADRANT, ORDINAL_MIN_DATES, QUADRANT_POSITIONS, STATE_MIN_STATES, STATE_ROLES,
+    STATUSES, SWIMLANE_MIN_ACTORS, SYSTEM_MAX_GROUPS, SYSTEM_MAX_LINKS, SYSTEM_MAX_NODES,
+    SYSTEM_MIN_NODES, SYSTEM_ROLES, TIMELINE_MIN_EVENTS, TRANSITION_KINDS, VENN_MAX_SETS,
+    VENN_MIN_SETS,
 };
 use serde::Serialize;
 
@@ -112,6 +113,7 @@ pub fn schema(kind: &str, view: Option<&str>) -> Result<Schema, DeclartError> {
     let default_view = match kind {
         "flow" => Some("process"),
         "tier" => Some("pyramid"),
+        "timeline" => Some("calendar"),
         _ => None,
     };
     // What is read when no view is given: the default view where there is one.
@@ -148,7 +150,7 @@ pub fn schema(kind: &str, view: Option<&str>) -> Result<Schema, DeclartError> {
         "flow" => flow(&mut s, effective),
         "tier" => tier(&mut s),
         "hierarchy" => hierarchy(&mut s, view),
-        "timeline" => timeline(&mut s),
+        "timeline" => timeline(&mut s, effective),
         "matrix" => matrix(&mut s),
         "hub_spoke" => hub_spoke(&mut s),
         "venn" => venn(&mut s),
@@ -279,25 +281,30 @@ fn hierarchy(s: &mut Schema, view: Option<&str>) {
     }
 }
 
-fn timeline(s: &mut Schema) {
+fn timeline(s: &mut Schema, view: Option<&str>) {
+    let ordinal = view == Some("ordinal");
+    let (point, end) = if ordinal {
+        (FieldType::String, FieldType::Reference)
+    } else {
+        (FieldType::Date, FieldType::Date)
+    };
     s.collections.push(collection(
         "events",
         TIMELINE_MIN_EVENTS,
         None,
         vec![
-            typed("date", FieldType::Date, false, Some("a milestone")),
             typed(
-                "start",
-                FieldType::Date,
+                "date",
+                point,
                 false,
-                Some("a period; with `end`"),
+                Some(if ordinal {
+                    "a milestone; the name of its place in the order"
+                } else {
+                    "a milestone"
+                }),
             ),
-            typed(
-                "end",
-                FieldType::Date,
-                false,
-                Some("a period; with `start`"),
-            ),
+            typed("start", end, false, Some("a period; with `end`")),
+            typed("end", end, false, Some("a period; with `start`")),
             text("label", true, None),
             choice("emphasis", names(EMPHASES), false),
             choice("status", names(STATUSES), false),
@@ -306,6 +313,13 @@ fn timeline(s: &mut Schema) {
     s.rules
         .push("each event has a `date`, or both `start` and `end`, not both kinds".to_string());
     s.rules.push("`end` is not before `start`".to_string());
+    if ordinal {
+        s.rules.push(format!(
+            "at least {ORDINAL_MIN_DATES} events have a `date`, each a different one; their order is the order of time"
+        ));
+        s.rules
+            .push("`start` and `end` name the `date` of an event".to_string());
+    }
 }
 
 fn matrix(s: &mut Schema) {

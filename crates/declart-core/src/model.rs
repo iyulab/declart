@@ -170,7 +170,8 @@ pub struct VennDiagram {
 
 /// When a timeline event happens: a single date (milestone) or an inclusive period.
 ///
-/// Dates are `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` strings exactly as declared.
+/// Dates are `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` strings exactly as declared; in the `ordinal` view
+/// they are the names of the points in the order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TimelineWhen {
     /// A milestone at one date.
@@ -198,10 +199,20 @@ pub struct TimelineEvent {
     pub status: Option<Status>,
 }
 
+/// View variant for a Timeline diagram — what a `date` is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TimelineView {
+    /// Calendar dates, placed in proportion to the time between them.
+    Calendar,
+    /// Names, placed at equal distances in the order they are declared.
+    Ordinal,
+}
+
 /// Model for the Timeline kind.
 #[derive(Debug, Clone)]
 pub struct TimelineDiagram {
     pub title: Option<String>,
+    pub view: TimelineView,
     pub events: Vec<TimelineEvent>,
 }
 

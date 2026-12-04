@@ -157,7 +157,7 @@ The test: *"What is the relationship between these items?"* If the answer change
 | `flow` | Sequential stages | Do items pass through stages? |
 | `tier` | Ordered levels | Are items ranked layers (pyramid) or nested rings (onion)? |
 | `hierarchy` | Parent-child tree | Do items have explicit parent references? |
-| `timeline` | Temporal position | Do items have dates or date ranges (milestones, phases)? |
+| `timeline` | Temporal position | Do items come before and after one another in time (milestones, periods, stages)? |
 | `matrix` | Two-axis position | Are items placed in a 2×2 grid? |
 | `hub_spoke` | Radial connection | Do items radiate from a center? |
 | `venn` | Set intersection | Are items overlapping groups? |
@@ -198,7 +198,7 @@ Anchored on the categories PowerPoint SmartArt established, prioritizing what ex
 - **Matrix** (`kind = "matrix"`) — 2×2 grids with two axes; optional item classification into quadrants (BCG growth-share, Gartner Magic Quadrant)
 - **Hub-and-Spoke** (`kind = "hub_spoke"`) — radial connections from a center
 - **Venn** (`kind = "venn"`) — overlapping set intersections
-- **Timeline** (`kind = "timeline"`) — date-anchored milestones and periods (qualitative roadmaps)
+- **Timeline** (`kind = "timeline"`) — milestones and periods, by date or in order only (qualitative roadmaps, generations); views: `calendar`, `ordinal`
 - **Comparison** (`kind = "comparison"`) — item × criteria evaluation table
 - **State** (`kind = "state"`) — system lifecycle as named states and directed transitions
 - **System** (`kind = "system"`) — a conceptual architecture: components in nested boundaries, joined by labelled links (at most 16 nodes, 6 groups and 24 links)

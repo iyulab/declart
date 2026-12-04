@@ -1,5 +1,5 @@
 use crate::date::PartialDate;
-use crate::model::{Emphasis, Status, TimelineDiagram, TimelineWhen};
+use crate::model::{Emphasis, Status, TimelineDiagram, TimelineView, TimelineWhen};
 use crate::render::status::STATUS_MARKER_R;
 use crate::render::{font, status, svg::SvgBuilder, theme::Theme};
 
@@ -27,7 +27,168 @@ const BAR_TEXT_PAD: f32 = 6.0; // horizontal inset of a label inside its bar
 const MIN_INSIDE_LABEL: f32 = 24.0; // narrower bars put their label to the right
 const LANE_GAP: f32 = 8.0; // minimum horizontal clearance between items sharing a lane
 const STATUS_GAP: f32 = 4.0; // clearance between a label and the status marker beside it
+/// How much wider than the measured regular weight a bold text is drawn, at most.
+const BOLD: f32 = 1.1;
 const PRIMARY_DOT_SCALE: f32 = 1.6; // a primary milestone's dot, relative to the normal one
+
+// The `ordinal` view: every date has a slot of the same width, wide enough for what stands in it.
+const SLOT_MIN: f32 = LABEL_W + LABEL_CLEARANCE;
+const SLOT_MAX: f32 = 200.0;
+const ORDINAL_PADDING: f32 = 24.0;
+const ORDINAL_CANVAS_MIN: f32 = 480.0;
+/// Space between the end of a period and the edge of its last slot.
+const SLOT_INSET: f32 = 8.0;
+
+/// Where a date is on the axis.
+enum Scale<'a> {
+    Calendar {
+        first_day: i64,
+        /// Days from the first date to the end of the last.
+        days: i64,
+        width: f32,
+    },
+    Ordinal {
+        /// Each date as declared and as drawn, in order.
+        dates: Vec<(&'a str, String)>,
+        slot: f32,
+    },
+}
+
+impl<'a> Scale<'a> {
+    fn calendar(diagram: &TimelineDiagram) -> Self {
+        // Events are sorted by start in parse, and every date was validated there.
+        let first_day = start_day(diagram.events[0].when.start());
+        let last_day = diagram
+            .events
+            .iter()
+            .map(|e| match &e.when {
+                TimelineWhen::Point(date) => start_day(date),
+                TimelineWhen::Span { end, .. } => parse_date(end).end_day_exclusive(),
+            })
+            .max()
+            .unwrap_or(first_day);
+        // Expand canvas width when there are many events to reduce label collision
+        let width = f32::max(
+            CANVAS_WIDTH_MIN,
+            diagram.events.len() as f32 * MIN_EVENT_SPACING + 2.0 * PADDING_H,
+        );
+        Scale::Calendar {
+            first_day,
+            days: last_day - first_day,
+            width,
+        }
+    }
+
+    fn ordinal(diagram: &'a TimelineDiagram, theme: &Theme) -> Self {
+        let names: Vec<&str> = diagram
+            .events
+            .iter()
+            .filter_map(|e| match &e.when {
+                TimelineWhen::Point(date) => Some(date.as_str()),
+                TimelineWhen::Span { .. } => None,
+            })
+            .collect();
+        let place = |name: &str| names.iter().position(|n| *n == name).unwrap_or(0);
+        // A slot holds its date and a milestone's label with its marker, and a period's slots
+        // together hold its label.
+        let widest = names
+            .iter()
+            .map(|n| font::measure_text(n, DATE_FONT_SIZE) + LABEL_CLEARANCE)
+            .chain(diagram.events.iter().map(|e| match &e.when {
+                TimelineWhen::Point(_) => SLOT_MIN + marker_room(&e.status),
+                TimelineWhen::Span { start, end } => {
+                    let label = font::measure_text(&e.label, theme.typography.label_size);
+                    let bar =
+                        label * BOLD + 2.0 * (BAR_TEXT_PAD + SLOT_INSET) + marker_room(&e.status);
+                    bar / (place(end) - place(start) + 1) as f32
+                }
+            }))
+            .fold(SLOT_MIN, f32::max)
+            .min(SLOT_MAX);
+        let slot = widest.max((ORDINAL_CANVAS_MIN - 2.0 * ORDINAL_PADDING) / names.len() as f32);
+        let dates = names
+            .iter()
+            .map(|n| {
+                (
+                    *n,
+                    font::truncate_text(n, DATE_FONT_SIZE, slot - LABEL_CLEARANCE + 0.1),
+                )
+            })
+            .collect();
+        Scale::Ordinal { dates, slot }
+    }
+
+    fn canvas_w(&self) -> f32 {
+        match self {
+            Scale::Calendar { width, .. } => *width,
+            Scale::Ordinal { dates, slot } => dates.len() as f32 * slot + 2.0 * ORDINAL_PADDING,
+        }
+    }
+
+    fn day_x(&self, day: i64) -> f32 {
+        let Scale::Calendar {
+            first_day,
+            days,
+            width,
+        } = self
+        else {
+            unreachable!("only the calendar view has days")
+        };
+        let usable = width - 2.0 * PADDING_H;
+        if *days == 0 {
+            PADDING_H + usable / 2.0
+        } else {
+            PADDING_H + ((day - first_day) as f32 / *days as f32) * usable
+        }
+    }
+
+    /// A name's place in the order and the text drawn for it.
+    fn place(&self, name: &str) -> (usize, &str) {
+        let Scale::Ordinal { dates, .. } = self else {
+            unreachable!("only the ordinal view has places")
+        };
+        let i = dates
+            .iter()
+            .position(|(n, _)| *n == name)
+            .expect("the names of an ordinal timeline are validated by parse");
+        (i, &dates[i].1)
+    }
+
+    /// Where a milestone is, and its date as drawn.
+    fn point(&self, date: &str) -> (f32, String) {
+        match self {
+            Scale::Calendar { .. } => (self.day_x(start_day(date)), date.to_string()),
+            Scale::Ordinal { slot, .. } => {
+                let (i, shown) = self.place(date);
+                (ORDINAL_PADDING + (i as f32 + 0.5) * slot, shown.to_string())
+            }
+        }
+    }
+
+    /// Where a period begins and ends, and its dates as drawn.
+    fn span(&self, start: &str, end: &str) -> (f32, f32, String) {
+        match self {
+            Scale::Calendar { .. } => (
+                self.day_x(start_day(start)),
+                self.day_x(parse_date(end).end_day_exclusive()),
+                format!("{start} – {end}"),
+            ),
+            Scale::Ordinal { slot, .. } => {
+                let ((a, from), (b, to)) = (self.place(start), self.place(end));
+                let dates = if a == b {
+                    from.to_string()
+                } else {
+                    format!("{from} – {to}")
+                };
+                (
+                    ORDINAL_PADDING + a as f32 * slot + SLOT_INSET,
+                    ORDINAL_PADDING + (b + 1) as f32 * slot - SLOT_INSET,
+                    dates,
+                )
+            }
+        }
+    }
+}
 
 /// A period laid out on the canvas.
 struct Bar<'a> {
@@ -49,47 +210,32 @@ pub fn render(diagram: &TimelineDiagram, theme: &Theme) -> String {
         20.0
     };
 
-    // Expand canvas width when there are many events to reduce label collision
-    let n = diagram.events.len();
-    let canvas_w = f32::max(
-        CANVAS_WIDTH_MIN,
-        n as f32 * MIN_EVENT_SPACING + 2.0 * PADDING_H,
-    );
-    let usable_width = canvas_w - 2.0 * PADDING_H;
-
-    // Events are sorted by start in parse, and every date was validated there.
-    let first_day = start_day(diagram.events[0].when.start());
-    let last_day = diagram
-        .events
-        .iter()
-        .map(|e| match &e.when {
-            TimelineWhen::Point(date) => start_day(date),
-            TimelineWhen::Span { end, .. } => parse_date(end).end_day_exclusive(),
-        })
-        .max()
-        .unwrap_or(first_day);
-    let day_range = last_day - first_day;
-    let x_for = |d: i64| -> f32 {
-        if day_range == 0 {
-            PADDING_H + usable_width / 2.0
-        } else {
-            PADDING_H + ((d - first_day) as f32 / day_range as f32) * usable_width
-        }
+    let scale = match diagram.view {
+        TimelineView::Calendar => Scale::calendar(diagram),
+        TimelineView::Ordinal => Scale::ordinal(diagram, theme),
+    };
+    let canvas_w = scale.canvas_w();
+    let axis_inset = match diagram.view {
+        TimelineView::Calendar => PADDING_H / 2.0,
+        TimelineView::Ordinal => ORDINAL_PADDING,
     };
 
-    let points: Vec<(&str, &crate::model::TimelineEvent)> = diagram
+    let (xs, points): (Vec<f32>, Vec<(String, &crate::model::TimelineEvent)>) = diagram
         .events
         .iter()
         .filter_map(|e| match &e.when {
-            TimelineWhen::Point(date) => Some((date.as_str(), e)),
+            TimelineWhen::Point(date) => {
+                let (x, shown) = scale.point(date);
+                Some((x, (shown, e)))
+            }
             TimelineWhen::Span { .. } => None,
         })
-        .collect();
-    let xs: Vec<f32> = points.iter().map(|(d, _)| x_for(start_day(d))).collect();
-    let (labels, rows) = layout_labels(&points, &xs, theme);
+        .unzip();
+    let alternate = diagram.view == TimelineView::Calendar;
+    let (labels, rows) = layout_labels(&points, &xs, alternate, theme);
     let axis_y = title_h + (TICK_HEIGHT + rows.above()).max(AXIS_TOP_MIN);
 
-    let bars = layout_bars(diagram, theme, &x_for);
+    let bars = layout_bars(diagram, theme, &scale);
     let lanes = bars.iter().map(|b| b.lane + 1).max().unwrap_or(0);
     let below = axis_y + TICK_HEIGHT + rows.below();
     let band_top = below + BAND_TOP_GAP;
@@ -113,9 +259,9 @@ pub fn render(diagram: &TimelineDiagram, theme: &Theme) -> String {
 
     // Draw axis line
     builder.line(
-        PADDING_H / 2.0,
+        axis_inset,
         axis_y,
-        canvas_w - PADDING_H / 2.0,
+        canvas_w - axis_inset,
         axis_y,
         &theme.layers.apex.to_hex(),
         AXIS_LINE_W,
@@ -244,11 +390,13 @@ impl Rows {
     }
 }
 
-/// Places the milestones, from left to right. Labels alternate above and below the axis; one that
+/// Places the milestones, from left to right. Labels alternate above and below the axis (without
+/// `alternate`, they all stand above it while they fit side by side); one that
 /// would run into another takes the other side, then a higher row above the axis, on a leader.
 fn layout_labels(
-    points: &[(&str, &crate::model::TimelineEvent)],
+    points: &[(String, &crate::model::TimelineEvent)],
     xs: &[f32],
+    alternate: bool,
     theme: &Theme,
 ) -> (Vec<PointLabel>, Rows) {
     let mut placed: Vec<PointLabel> = Vec::new();
@@ -291,7 +439,7 @@ fn layout_labels(
                     }
                 })
         };
-        let prefer_above = i % 2 == 0;
+        let prefer_above = !alternate || i % 2 == 0;
         let nearest = [(prefer_above, 0, x), (!prefer_above, 0, x)];
         let higher = (0..=rows.above.len()).flat_map(|row| centers.map(|c| (true, row, c)));
         let (above, row, center) = nearest
@@ -377,23 +525,15 @@ fn label_inside(bar_w: f32, status: &Option<Status>) -> bool {
 }
 
 /// Positions every period and packs overlapping ones into lanes (first lane that fits).
-fn layout_bars<'a>(
-    diagram: &'a TimelineDiagram,
-    theme: &Theme,
-    x_for: &dyn Fn(i64) -> f32,
-) -> Vec<Bar<'a>> {
+fn layout_bars<'a>(diagram: &'a TimelineDiagram, theme: &Theme, scale: &Scale) -> Vec<Bar<'a>> {
     let mut lane_ends: Vec<f32> = Vec::new();
     let mut bars = Vec::new();
     for event in &diagram.events {
         let TimelineWhen::Span { start, end } = &event.when else {
             continue;
         };
-        let x0 = x_for(start_day(start));
-        let x1 = f32::max(
-            x_for(parse_date(end).end_day_exclusive()),
-            x0 + MIN_BAR_WIDTH,
-        );
-        let dates = format!("{start} – {end}");
+        let (x0, x1, dates) = scale.span(start, end);
+        let x1 = f32::max(x1, x0 + MIN_BAR_WIDTH);
 
         // Horizontal extent the bar claims in its lane: the bar, its centered date range,
         // and an outside label when the bar is too narrow to hold one.
@@ -522,7 +662,9 @@ fn draw_bars(builder: &mut SvgBuilder, bars: &[Bar], theme: &Theme, band_top: f3
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Emphasis, Status, TimelineDiagram, TimelineEvent, TimelineWhen};
+    use crate::model::{
+        Emphasis, Status, TimelineDiagram, TimelineEvent, TimelineView, TimelineWhen,
+    };
     use crate::render::DEFAULT_THEME;
 
     fn point(date: &str, label: &str) -> TimelineEvent {
@@ -548,6 +690,7 @@ mod tests {
 
     fn make_diagram(title: Option<&str>) -> TimelineDiagram {
         TimelineDiagram {
+            view: TimelineView::Calendar,
             title: title.map(String::from),
             events: vec![
                 point("2024-01-01", "Start"),
@@ -603,6 +746,7 @@ mod tests {
     #[test]
     fn period_renders_as_bar_with_date_range() {
         let d = TimelineDiagram {
+            view: TimelineView::Calendar,
             title: None,
             events: vec![
                 point("2024-01-15", "Alpha"),
@@ -624,6 +768,7 @@ mod tests {
     #[test]
     fn overlapping_periods_stack_into_lanes() {
         let separate = TimelineDiagram {
+            view: TimelineView::Calendar,
             title: None,
             events: vec![
                 span("2024-01", "2024-03", "A"),
@@ -631,6 +776,7 @@ mod tests {
             ],
         };
         let overlapping = TimelineDiagram {
+            view: TimelineView::Calendar,
             title: None,
             events: vec![
                 span("2024-01", "2024-06", "A"),
@@ -646,6 +792,7 @@ mod tests {
     fn axis_range_extends_to_inclusive_period_end() {
         // The only milestone is at the start; the period must still end inside the canvas.
         let d = TimelineDiagram {
+            view: TimelineView::Calendar,
             title: None,
             events: vec![
                 point("2024-01", "Kickoff"),
@@ -677,6 +824,7 @@ mod tests {
 
     fn two_points(first: TimelineEvent) -> TimelineDiagram {
         TimelineDiagram {
+            view: TimelineView::Calendar,
             title: None,
             events: vec![first, point("2024-12-01", "Last")],
         }
@@ -717,6 +865,7 @@ mod tests {
     fn a_period_status_draws_a_marker_and_keeps_its_label() {
         let warning = DEFAULT_THEME.status.warning.to_hex();
         let d = TimelineDiagram {
+            view: TimelineView::Calendar,
             title: None,
             events: vec![
                 with(
@@ -736,6 +885,7 @@ mod tests {
     fn a_narrow_period_puts_its_marker_and_label_to_the_right() {
         let critical = DEFAULT_THEME.status.critical.to_hex();
         let d = TimelineDiagram {
+            view: TimelineView::Calendar,
             title: None,
             events: vec![
                 point("2024-01-01", "First"),
@@ -785,5 +935,64 @@ mod tests {
         let svg = render(&make_diagram(Some("T")), &DEFAULT_THEME);
         assert!(!svg.contains("font-weight=\"bold\""));
         assert!(!svg.contains(&DEFAULT_THEME.status.critical.to_hex()));
+    }
+
+    fn ordinal(body: &str) -> (String, Vec<crate::Diagnostic>) {
+        let input = format!("kind = \"timeline\"\nview = \"ordinal\"\n{body}");
+        let d = crate::parse(&input).unwrap();
+        crate::render::render_diagnosed(&d, &DEFAULT_THEME, None).unwrap()
+    }
+
+    fn dates(names: &[&str]) -> String {
+        names
+            .iter()
+            .map(|n| format!("[[events]]\ndate = \"{n}\"\nlabel = \"About {n}\"\n"))
+            .collect()
+    }
+
+    #[test]
+    fn ordinal_dates_stand_at_equal_distances_in_the_declared_order() {
+        let (svg, notes) = ordinal(&dates(&["Zeta", "Alpha", "2020", "1999"]));
+        assert!(notes.is_empty());
+        let xs: Vec<f32> = ["Zeta", "Alpha", "2020", "1999"]
+            .iter()
+            .map(|n| {
+                let before = svg.split(&format!(">{n}</text>")).next().unwrap();
+                let tag = before.rsplit("<text x=\"").next().unwrap();
+                tag.split('"').next().unwrap().parse().unwrap()
+            })
+            .collect();
+        let step = xs[1] - xs[0];
+        assert!(step > 0.0, "{xs:?}");
+        assert!(
+            xs.windows(2).all(|w| (w[1] - w[0] - step).abs() < 0.2),
+            "{xs:?}"
+        );
+    }
+
+    #[test]
+    fn an_ordinal_period_covers_the_slots_of_its_dates_and_widens_them_for_its_label() {
+        let label = "A period with a label of some length";
+        let period = |a: &str, b: &str| {
+            format!("[[events]]\nstart = \"{a}\"\nend = \"{b}\"\nlabel = \"{label}\"\n")
+        };
+        let names = ["One", "Two", "Three", "Four"];
+        // Touching periods share a row, overlapping ones do not.
+        let height = |svg: &str| -> f32 {
+            svg.split("height=\"")
+                .nth(1)
+                .unwrap()
+                .split('"')
+                .next()
+                .unwrap()
+                .parse()
+                .unwrap()
+        };
+        let (apart, notes) =
+            ordinal(&(dates(&names) + &period("One", "Two") + &period("Three", "Four")));
+        assert!(notes.is_empty(), "{notes:?}");
+        let (over, _) = ordinal(&(dates(&names) + &period("One", "Two") + &period("Two", "Four")));
+        assert!(height(&over) > height(&apart) + 20.0);
+        assert!(apart.contains("One – Two"));
     }
 }

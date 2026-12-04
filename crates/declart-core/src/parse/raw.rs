@@ -124,6 +124,7 @@ pub struct RawVennIntersection {
 #[serde(deny_unknown_fields)]
 pub struct RawTimelineDiagram {
     pub kind: String,
+    pub view: Option<String>,
     pub title: Option<String>,
     #[serde(default)]
     pub events: Vec<RawTimelineEvent>,

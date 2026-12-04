@@ -46,8 +46,8 @@ pub use model::{
     ComparisonColumn, ComparisonDiagram, ComparisonRow, Diagram, Emphasis, FlowDiagram, FlowView,
     HierarchyDiagram, HierarchyNode, HierarchyView, HubSpokeDiagram, Item, ItemsDiagram,
     LinkDirection, LinkRelation, MatrixDiagram, SystemDiagram, SystemGroup, SystemLink, SystemNode,
-    SystemRole, TierDiagram, TierView, TimelineDiagram, TimelineEvent, TimelineWhen, VennDiagram,
-    VennIntersection, VennSet,
+    SystemRole, TierDiagram, TierView, TimelineDiagram, TimelineEvent, TimelineView, TimelineWhen,
+    VennDiagram, VennIntersection, VennSet,
 };
 pub use parse::{parse, parse_auto, parse_json, views, KINDS};
 pub use render::{render, render_diagnosed, render_opts, ACCESSIBLE_THEME, WARM_THEME};

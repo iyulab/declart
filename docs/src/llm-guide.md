@@ -23,7 +23,7 @@ Declart v0.16+ uses a two-level structure:
 | `flow` | `process` (default), `cycle`, `funnel`, `swimlane` | `view` optional — defaults to `process`. `swimlane` requires an `actor` per item |
 | `tier` | `pyramid` (default), `concentric` | Ranked levels (`pyramid`) or nested rings / onion (`concentric`) — `view` optional |
 | `hierarchy` | `org_chart`, `fishbone`, `mind_map` | `view` optional — `org_chart`/`fishbone` auto-selected by root count; `mind_map` must be explicit |
-| `timeline` | — | No view field |
+| `timeline` | `calendar` (default), `ordinal` | `ordinal` when the order is known but not the dates |
 | `matrix` | — | No view field |
 | `hub_spoke` | — | No view field |
 | `venn` | — | No view field |
@@ -327,6 +327,26 @@ label = "GA Launch"
 ```
 
 > **Rule**: an event is a milestone (`date`) **or** a period (`start` + `end`) — never both. `end` is inclusive: `end = "2024-04"` runs through April 30. Periods render as bars below the axis and overlapping periods stack automatically. An event may carry `emphasis` and `status` like items in other kinds (a milestone gets a marker beside its label, a period a marker in its bar). There are no dependency or progress fields — timeline is a qualitative roadmap, not a Gantt scheduler.
+
+When there is an order but no calendar date, use `view = "ordinal"`. A `date` is then the name of a place in the order, and a period's `start` and `end` name two of those dates:
+
+```toml
+kind = "timeline"
+view = "ordinal"
+
+[[events]]
+date = "First"
+label = "Vacuum tubes"
+
+[[events]]
+date = "Second"
+label = "Transistors"
+
+[[events]]
+start = "First"
+end = "Second"
+label = "Central computing"
+```
 
 ---
 
@@ -700,6 +720,7 @@ status = "normal"
 | Matrix items | Optional `[[items]]` with `quadrant` (position) to classify into quadrants (BCG/Gartner). Max 6 per quadrant |
 | Timeline dates | ISO 8601: `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` (must be a real calendar date) |
 | Timeline periods | `date` for a milestone, or `start` + `end` for a period (inclusive end) — not both |
+| Timeline `ordinal` | `date` is a name, used once; events are ordered as declared; `start` and `end` must name a declared `date` |
 | Venn sets | Only 2 or 3 sets supported |
 | Comparison cells | Each row has `cells = [...]`, exactly one text per `[[columns]]` entry in that order; `""` for an empty cell |
 | State roles | At most one `role = "initial"`; multiple `"terminal"` allowed. `from`/`to` reference state `id` or `label` |

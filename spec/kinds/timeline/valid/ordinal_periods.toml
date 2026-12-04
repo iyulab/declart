@@ -1,0 +1,40 @@
+kind = "timeline"
+view = "ordinal"
+title = "교육 과정의 단계"
+
+[[events]]
+date = "입문"
+label = "기본 개념과 용어를 익힌다"
+emphasis = "primary"
+
+[[events]]
+date = "실습"
+label = "준비된 예제를 따라 만든다"
+status = "success"
+
+[[events]]
+date = "프로젝트"
+label = "혼자 작은 제품을 만든다"
+
+[[events]]
+date = "현장 적용"
+label = "실제 업무에 쓴다"
+status = "warning"
+
+[[events]]
+start = "입문"
+end = "입문"
+label = "강의"
+
+[[events]]
+start = "실습"
+end = "프로젝트"
+label = "멘토와 매주 점검"
+emphasis = "primary"
+
+[[events]]
+start = "프로젝트"
+end = "현장 적용"
+label = "동료 검토"
+emphasis = "secondary"
+status = "critical"

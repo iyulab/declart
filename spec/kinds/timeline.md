@@ -1,12 +1,13 @@
 # Timeline
 
-A timeline diagram. Events are placed along a horizontal axis at positions proportional to their dates. An event is either a **milestone** (a single date) or a **period** (a start and end date). Used for project histories, product roadmaps, and chronological narratives.
+A timeline diagram. Events are placed along a horizontal axis at positions proportional to their dates. An event is either a **milestone** (a single date) or a **period** (a start and end date). Used for project histories, product roadmaps, and chronological narratives. When the order is known but not the dates — generations, stages, eras — the `ordinal` view places the events at equal distances instead.
 
 ## Fields
 
 | Field  | Required | Type           | Description                          |
 |--------|----------|----------------|--------------------------------------|
 | kind   | yes      | `"timeline"`   | Must be exactly `"timeline"`         |
+| view   | no       | `"calendar"` (default) \| `"ordinal"` | What a `date` is: a calendar date, or the name of a place in the order |
 | title  | no       | string         | Title rendered above the diagram     |
 | events | yes      | array of Event | At least two events required         |
 
@@ -35,6 +36,14 @@ All date fields accept `YYYY`, `YYYY-MM`, or `YYYY-MM-DD`, and must name a real 
 
 `end` must not fall before `start`. A period may be a single year, month, or day (`start = end`).
 
+### Dates in the `ordinal` view
+
+A `date` is a name (`"First generation"`, `"Pilot"`), never read as a calendar date. The order of time is
+the order in which the events with a `date` are declared. Each name is used once, and there are at least two.
+
+A period's `start` and `end` each name the `date` of an event, and both are inclusive. A period may be
+declared anywhere, may begin and end at the same date, and may overlap others.
+
 ## Rendering rules
 
 - Events are sorted by date (a period by its `start`) and placed along a horizontal axis.
@@ -51,6 +60,9 @@ All date fields accept `YYYY`, `YYYY-MM`, or `YYYY-MM-DD`, and must name a real 
   by color and shape: beside a milestone's label, and in the right end of a period bar (just right
   of a bar too narrow to hold its label). The two fields are independent — an event may carry both.
 - At least two events are required to establish a time range.
+- In the `ordinal` view every date has a slot of the same width, wide enough for its name and for the
+  labels of the periods over it. Milestone labels stand above the axis, and a period covers its slots from
+  edge to edge. The name under a milestone is cut with `…` only when it is longer than the widest slot.
 - This is a qualitative roadmap, not a scheduler: there are no dependencies, progress, or
   resource fields. Use a project-management tool for precise Gantt charts.
 
@@ -107,6 +119,40 @@ date = "2024-07-01"
 label = "GA Launch"
 ```
 
+### An order without dates
+
+```declart
+kind = "timeline"
+view = "ordinal"
+title = "Generations of Computers"
+
+[[events]]
+date = "First"
+label = "Vacuum tubes"
+
+[[events]]
+date = "Second"
+label = "Transistors"
+
+[[events]]
+date = "Third"
+label = "Integrated circuits"
+
+[[events]]
+date = "Fourth"
+label = "Microprocessors"
+
+[[events]]
+start = "First"
+end = "Third"
+label = "Central computing"
+
+[[events]]
+start = "Third"
+end = "Fourth"
+label = "Personal computing"
+```
+
 <!-- limits:start — generated; do not edit by hand -->
 ## Label capacity
 
@@ -114,10 +160,20 @@ How long a label can be before the engine sets it smaller, wraps it, or cuts it 
 
 A dash means the engine reports nothing for the slot up to 120 characters: the slot holds more than that, or the picture grows with the label and a very long one gives a very wide picture.
 
+### `calendar`
+
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
 | `events[].label` | 4 milestones | 24 / 36 | 48 / 66 |
 | `title` | 4 milestones | 86 / 110 | — / — |
+
+### `ordinal`
+
+| Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
+|------|-------------|----------------------------|---------------------------|
+| `events[].label` | 4 milestones | 24 / 36 | 48 / 66 |
+| `events[].date` | 4 milestones | 15 / 15 | 29 / 29 |
+| `title` | 4 milestones | 60 / 76 | 56 / — |
 
 <!-- limits:end -->
 
@@ -126,11 +182,14 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 
 What a declaration of this kind may contain, as `declart schema` and `schema()` report it. The value lists and counts are the ones the parser checks, and a test holds every field, count and rule to the parser in both directions, so a declaration written to this page parses. The prose above is the explanation; this is the reference.
 
+### `calendar`
+
 **Fields**
 
 | Field | Type | Required | Values / meaning |
 |-------|------|----------|------------------|
 | `kind` | enum | yes | `timeline` |
+| `view` | enum | no | `calendar`, `ordinal` |
 | `title` | string | no |  |
 
 **`events`** — 2 or more elements
@@ -148,5 +207,33 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 
 - each event has a `date`, or both `start` and `end`, not both kinds
 - `end` is not before `start`
+
+### `ordinal`
+
+**Fields**
+
+| Field | Type | Required | Values / meaning |
+|-------|------|----------|------------------|
+| `kind` | enum | yes | `timeline` |
+| `view` | enum | no | `calendar`, `ordinal` |
+| `title` | string | no |  |
+
+**`events`** — 2 or more elements
+
+| Field | Type | Required | Values / meaning |
+|-------|------|----------|------------------|
+| `date` | string | no | a milestone; the name of its place in the order |
+| `start` | reference | no | a period; with `end` |
+| `end` | reference | no | a period; with `start` |
+| `label` | string | yes |  |
+| `emphasis` | enum | no | `primary`, `secondary` |
+| `status` | enum | no | `success`, `normal`, `warning`, `critical` |
+
+**Rules**
+
+- each event has a `date`, or both `start` and `end`, not both kinds
+- `end` is not before `start`
+- at least 2 events have a `date`, each a different one; their order is the order of time
+- `start` and `end` name the `date` of an event
 
 <!-- schema:end -->

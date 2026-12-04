@@ -7,8 +7,8 @@ use crate::model::{
     FlowView, HierarchyDiagram, HierarchyNode, HierarchyView, HubSpokeDiagram, Item, LinkDirection,
     LinkRelation, MatrixDiagram, StateDiagram, StateNode, StateRole, StateTransition, Status,
     SystemDiagram, SystemGroup, SystemLink, SystemNode, SystemRole, TierDiagram, TierView,
-    TimelineDiagram, TimelineEvent, TimelineWhen, TransitionKind, VennDiagram, VennIntersection,
-    VennSet,
+    TimelineDiagram, TimelineEvent, TimelineView, TimelineWhen, TransitionKind, VennDiagram,
+    VennIntersection, VennSet,
 };
 
 pub fn parse(input: &str) -> Result<Diagram, DeclartError> {
@@ -111,6 +111,7 @@ pub(crate) fn names<T>(table: &[(&'static str, T)]) -> Vec<&'static str> {
 pub(crate) const FLOW_VIEWS: &[&str] = &["process", "cycle", "funnel", "swimlane"];
 pub(crate) const TIER_VIEWS: &[&str] = &["pyramid", "concentric"];
 pub(crate) const HIERARCHY_VIEWS: &[&str] = &["org_chart", "fishbone", "mind_map"];
+pub(crate) const TIMELINE_VIEWS: &[&str] = &["calendar", "ordinal"];
 
 pub(crate) const CYCLE_MIN_ITEMS: usize = 2;
 pub(crate) const FUNNEL_MIN_ITEMS: usize = 2;
@@ -123,6 +124,7 @@ pub(crate) const MAX_ITEMS_PER_QUADRANT: usize = 6;
 pub(crate) const VENN_MIN_SETS: usize = 2;
 pub(crate) const VENN_MAX_SETS: usize = 3;
 pub(crate) const TIMELINE_MIN_EVENTS: usize = 2;
+pub(crate) const ORDINAL_MIN_DATES: usize = 2;
 pub(crate) const HUB_SPOKE_MIN_SPOKES: usize = 2;
 pub(crate) const STATE_MIN_STATES: usize = 2;
 pub(crate) const COMPARISON_MAX_ROWS: usize = 20;
@@ -135,9 +137,8 @@ pub fn views(kind: &str) -> Option<&'static [&'static str]> {
         "flow" => Some(FLOW_VIEWS),
         "tier" => Some(TIER_VIEWS),
         "hierarchy" => Some(HIERARCHY_VIEWS),
-        "timeline" | "matrix" | "hub_spoke" | "venn" | "comparison" | "state" | "system" => {
-            Some(&[])
-        }
+        "timeline" => Some(TIMELINE_VIEWS),
+        "matrix" | "hub_spoke" | "venn" | "comparison" | "state" | "system" => Some(&[]),
         _ => None,
     }
 }
@@ -672,21 +673,36 @@ fn validate_timeline(raw: raw::RawTimelineDiagram) -> Result<Diagram, DeclartErr
             got: raw.events.len(),
         });
     }
-    let mut events = raw
+    let (_, view) = checked_view("timeline", raw.view.as_deref())?;
+    let view = match view {
+        Some("ordinal") => TimelineView::Ordinal,
+        _ => TimelineView::Calendar,
+    };
+    let events = raw
         .events
         .into_iter()
-        .map(validate_timeline_event)
+        .map(timeline_event)
         .collect::<Result<Vec<_>, _>>()?;
-    events.sort_by_key(|(start_day, _)| *start_day);
+    // Where each event begins: a day, or a place in the declared order.
+    let starts = match view {
+        TimelineView::Calendar => events
+            .iter()
+            .map(|e| calendar_start(&e.when))
+            .collect::<Result<Vec<_>, _>>()?,
+        TimelineView::Ordinal => ordinal_starts(&events)?,
+    };
+    let mut events: Vec<(i64, TimelineEvent)> = starts.into_iter().zip(events).collect();
+    events.sort_by_key(|(start, _)| *start);
     let events = events.into_iter().map(|(_, event)| event).collect();
     Ok(Diagram::Timeline(TimelineDiagram {
         title: raw.title,
+        view,
         events,
     }))
 }
 
-/// Validates one event and returns it with its start day (the sort key).
-fn validate_timeline_event(e: raw::RawTimelineEvent) -> Result<(i64, TimelineEvent), DeclartError> {
+/// One event with its shape checked: a `date`, or a `start` and an `end`.
+fn timeline_event(e: raw::RawTimelineEvent) -> Result<TimelineEvent, DeclartError> {
     const SHAPE_HINT: &str =
         "Each event needs either `date` (a milestone) or both `start` and `end` (a period)";
     let raw::RawTimelineEvent {
@@ -709,14 +725,24 @@ fn validate_timeline_event(e: raw::RawTimelineEvent) -> Result<(i64, TimelineEve
         (None, None, None) => return Err(shape_error("no date given")),
         (None, _, _) => return Err(shape_error("`start` and `end` must be given together")),
     };
+    Ok(TimelineEvent {
+        when,
+        label,
+        emphasis: parse_emphasis(emphasis.as_deref())?,
+        status: parse_status(status.as_deref())?,
+    })
+}
+
+/// The day an event of the `calendar` view begins, its dates checked.
+fn calendar_start(when: &TimelineWhen) -> Result<i64, DeclartError> {
     let parse_date = |field: &str, value: &str| {
         PartialDate::parse(value).ok_or_else(|| DeclartError::InvalidValue {
             field: field.to_string(),
             value: value.to_string(),
-            hint: "Date must be a valid YYYY, YYYY-MM, or YYYY-MM-DD".to_string(),
+            hint: "Date must be a valid YYYY, YYYY-MM, or YYYY-MM-DD. For a sequence without calendar dates use `view = \"ordinal\"`".to_string(),
         })
     };
-    let start_day = match &when {
+    Ok(match when {
         TimelineWhen::Point(date) => parse_date("date", date)?.start_day(),
         TimelineWhen::Span { start, end } => {
             let s = parse_date("start", start)?;
@@ -729,18 +755,66 @@ fn validate_timeline_event(e: raw::RawTimelineEvent) -> Result<(i64, TimelineEve
             }
             s.start_day()
         }
+    })
+}
+
+/// The place in the order each event of the `ordinal` view begins at. The order is the one the
+/// `date`s are declared in; a period may be declared anywhere.
+fn ordinal_starts(events: &[TimelineEvent]) -> Result<Vec<i64>, DeclartError> {
+    let invalid = |field: &str, value: &str, hint: String| DeclartError::InvalidValue {
+        field: field.to_string(),
+        value: value.to_string(),
+        hint,
     };
-    let emphasis = parse_emphasis(emphasis.as_deref())?;
-    let status = parse_status(status.as_deref())?;
-    Ok((
-        start_day,
-        TimelineEvent {
-            when,
-            label,
-            emphasis,
-            status,
-        },
-    ))
+    let mut names: Vec<&str> = Vec::new();
+    for event in events {
+        if let TimelineWhen::Point(name) = &event.when {
+            if names.contains(&name.as_str()) {
+                return Err(invalid(
+                    "date",
+                    name,
+                    "In the `ordinal` view a `date` is the name a period refers to, so each one is used once".to_string(),
+                ));
+            }
+            names.push(name);
+        }
+    }
+    if names.len() < ORDINAL_MIN_DATES {
+        return Err(invalid(
+            "events",
+            &format!("{} with a `date`", names.len()),
+            format!("The `ordinal` view orders the events that have a `date`; give at least {ORDINAL_MIN_DATES}"),
+        ));
+    }
+    let place = |field: &str, name: &str| {
+        names.iter().position(|n| *n == name).ok_or_else(|| {
+            invalid(
+                field,
+                name,
+                format!(
+                    "Not the `date` of any event here. The dates are: {}",
+                    names.join(", ")
+                ),
+            )
+        })
+    };
+    events
+        .iter()
+        .map(|event| match &event.when {
+            TimelineWhen::Point(name) => Ok(place("date", name)? as i64),
+            TimelineWhen::Span { start, end } => {
+                let from = place("start", start)?;
+                if place("end", end)? < from {
+                    return Err(invalid(
+                        "end",
+                        end,
+                        format!("`end` must not be before `start` ({start})"),
+                    ));
+                }
+                Ok(from as i64)
+            }
+        })
+        .collect()
 }
 
 fn validate_hub_spoke(raw: raw::RawHubSpokeDiagram) -> Result<Diagram, DeclartError> {

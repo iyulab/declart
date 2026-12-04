@@ -413,7 +413,19 @@ fn slots(kind: &str, view: &str) -> Vec<Slot> {
             }
             slots
         }
-        "timeline" => vec![slot("events[].label", 4, "4 milestones", events)],
+        "timeline" => {
+            let mut slots = vec![slot("events[].label", 4, "4 milestones", events)];
+            if view == "ordinal" {
+                slots.push(slot("events[].date", 4, "4 milestones", |v, l| {
+                    let mut s = header("timeline", v);
+                    for date in l {
+                        s.push_str(&format!("[[events]]\ndate = \"{date}\"\nlabel = \"A\"\n"));
+                    }
+                    s
+                }));
+            }
+            slots
+        }
         "matrix" => vec![slot("quadrants[].label", 4, "4 quadrants", quadrants)],
         "hub_spoke" => vec![
             slot("center", 1, "3 spokes", center),

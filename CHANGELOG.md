@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **`timeline` takes `view = "ordinal"`, for an order without calendar dates** — generations, stages, eras. A `date` is the name of a place in the order, the order is the one the events are declared in, and a period's `start` and `end` name two of those dates. Dates stand at equal distances; overlapping periods stack in rows as before. Without `view`, or with `view = "calendar"`, nothing changes. `views("timeline")` now lists both. **Breaking (Rust API)**: `TimelineDiagram` gains `view: TimelineView`.
+
 ### Changed
 
 - **Breaking: a `comparison` row lists its cells in `cells`, in the order of the columns.** A row had one key per column, named by the column's label, so renaming a column meant editing every row, and a name with a space or in Korean had to be quoted. Write one text per column and `""` for an empty cell: `Cost = "Low"` / `"Lead time" = "3 weeks"` becomes `cells = ["Low", "3 weeks"]`. An old declaration is an error that names the columns in order; a row with too few or too many cells is an error too. A column may now be labelled `label`. **Rust API**: `ComparisonDiagram` holds `ComparisonColumn` and `ComparisonRow { label, emphasis, cells }`; `ComparisonCell` is gone.

@@ -358,6 +358,9 @@ fn with_count(v: &Value, c: &Collection, n: usize) -> Value {
             if e.get("id").is_some() {
                 e["id"] = json!(format!("i{i}"));
             }
+            if e.get("date").is_some() {
+                e["date"] = json!(format!("2024-01-{:02}", i + 1));
+            }
             if e.get("actor").is_some() {
                 e["actor"] = json!(if i % 2 == 0 { "a" } else { "b" });
             }
@@ -464,6 +467,36 @@ fn violations(kind: &str, view: Option<&str>) -> Vec<Vec<Mutation>> {
                 })]);
             }
             rules
+        }
+        ("timeline", Some("ordinal")) => {
+            fn period(v: &mut Value, start: &str, end: &str) {
+                push(
+                    v,
+                    "events",
+                    json!({ "start": start, "end": end, "label": "P" }),
+                );
+            }
+            vec![
+                vec![
+                    m(|v| v["events"][0]["start"] = json!("2024-01-01")),
+                    m(|v| {
+                        push(v, "events", json!({ "label": "P" }));
+                    }),
+                    m(|v| push(v, "events", json!({ "label": "P", "start": "2024-01-01" }))),
+                ],
+                vec![m(|v| period(v, "2024-02-01", "2024-01-01"))],
+                vec![
+                    m(|v| v["events"][1]["date"] = json!("2024-01-01")),
+                    m(|v| {
+                        v["events"][1] =
+                            json!({ "start": "2024-01-01", "end": "2024-01-01", "label": "P" })
+                    }),
+                ],
+                vec![
+                    m(|v| period(v, "nope", "2024-02-01")),
+                    m(|v| period(v, "2024-01-01", "nope")),
+                ],
+            ]
         }
         ("timeline", _) => vec![
             vec![
@@ -655,7 +688,7 @@ fn an_unknown_kind_or_view_is_an_error_with_a_hint() {
         .contains("flow"));
     let e = schema("flow", Some("nope")).unwrap_err().to_string();
     assert!(e.contains("process") && e.contains("swimlane"), "{e}");
-    let e = schema("timeline", Some("nope")).unwrap_err().to_string();
+    let e = schema("matrix", Some("nope")).unwrap_err().to_string();
     assert!(e.contains("no views"), "{e}");
 }
 
