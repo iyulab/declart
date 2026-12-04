@@ -430,9 +430,15 @@ fn violations(kind: &str, view: Option<&str>) -> Vec<Vec<Mutation>> {
                     m(|v| v["nodes"] = Value::Array(labelled("L", 21))),
                 ],
                 None => vec![m(|v| v["nodes"] = Value::Array(labelled("L", 21)))],
-                _ => vec![m(|v| push(v, "nodes", json!({ "label": "Y" })))],
+                _ => vec![
+                    m(|v| push(v, "nodes", json!({ "label": "Y" }))),
+                    m(|v| {
+                        push(v, "nodes", json!({ "label": "Y", "parent": "Z" }));
+                        push(v, "nodes", json!({ "label": "Z", "parent": "Y" }));
+                    }),
+                ],
             };
-            vec![
+            let mut rules = vec![
                 vec![m(|v| {
                     push(v, "nodes", json!({ "label": "L0", "parent": "L0" }))
                 })],
@@ -445,7 +451,14 @@ fn violations(kind: &str, view: Option<&str>) -> Vec<Vec<Mutation>> {
                     m(|v| push(v, "nodes", json!({ "label": "Y", "parent": "Y" }))),
                 ],
                 roots,
-            ]
+            ];
+            if view == Some("fishbone") {
+                rules.push(vec![m(|v| {
+                    push(v, "nodes", json!({ "label": "Y", "parent": "L0" }));
+                    push(v, "nodes", json!({ "label": "Z", "parent": "Y" }));
+                })]);
+            }
+            rules
         }
         ("timeline", _) => vec![
             vec![

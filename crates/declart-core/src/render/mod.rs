@@ -163,7 +163,7 @@ mod tests {
     }
 
     fn assert_text_is_clear(name: &str, input: &str) {
-        let diagram = crate::parse(input).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let diagram = crate::parse_auto(input).unwrap_or_else(|e| panic!("{name}: {e}"));
         let svg = render(&diagram, &DEFAULT_THEME).unwrap();
         let (w, h) = (
             extract_attr(&svg, "width=\"").unwrap(),
@@ -242,6 +242,22 @@ mod tests {
             seen > 30 && stretched > 60,
             "only {seen} examples, {stretched} longer"
         );
+    }
+
+    #[test]
+    fn text_does_not_overlap_where_boxes_or_links_crowd() {
+        for (name, input) in [
+            (
+                "a link routed above the groups",
+                include_str!("testdata/system_link_above_groups.json"),
+            ),
+            (
+                "a mind map with many branches",
+                include_str!("testdata/mind_map_crowded.json"),
+            ),
+        ] {
+            assert_text_is_clear(name, input);
+        }
     }
 
     #[test]

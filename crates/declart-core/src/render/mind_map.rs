@@ -7,6 +7,7 @@ const ROOT_R: f32 = 42.0;
 const NODE_W: f32 = 100.0;
 const NODE_H: f32 = 40.0;
 const RING_GAP: f32 = 120.0;
+const NODE_GAP: f32 = 8.0; // between two boxes
 const LABEL_INSET: f32 = 0.5; // space kept above and below the lines of a label
 /// The box the root label is set in: a 4:3 rectangle inscribed in the circle.
 const ROOT_LABEL_W: f32 = ROOT_R * 1.6;
@@ -41,6 +42,16 @@ pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
         &mut positions,
         &mut depths,
     );
+
+    // Positions scale with the rings, so moving those apart separates any two boxes.
+    let mut spread = 1.0;
+    while any_overlap(&positions, &depths, spread) {
+        spread += 0.1;
+    }
+    for (x, y) in &mut positions {
+        *x *= spread;
+        *y *= spread;
+    }
 
     let mut content = Bounds::empty();
     for (&position, &depth) in positions.iter().zip(&depths) {
@@ -164,6 +175,22 @@ fn node_size(depth: u32) -> (f32, f32) {
     } else {
         (NODE_W * 0.88, NODE_H)
     }
+}
+
+/// Whether two boxes come closer than [`NODE_GAP`] with every position multiplied by `spread`.
+fn any_overlap(positions: &[(f32, f32)], depths: &[u32], spread: f32) -> bool {
+    let size = |i: usize| match depths[i] {
+        0 => (2.0 * ROOT_R, 2.0 * ROOT_R),
+        depth => node_size(depth),
+    };
+    (0..positions.len()).any(|i| {
+        (0..i).any(|j| {
+            let ((ax, ay), (bx, by)) = (positions[i], positions[j]);
+            let ((aw, ah), (bw, bh)) = (size(i), size(j));
+            (ax - bx).abs() * spread < (aw + bw) / 2.0 + NODE_GAP
+                && (ay - by).abs() * spread < (ah + bh) / 2.0 + NODE_GAP
+        })
+    })
 }
 
 fn rect_clip(ux: f32, uy: f32, hw: f32, hh: f32) -> f32 {

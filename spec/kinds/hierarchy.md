@@ -18,7 +18,7 @@ A hierarchy diagram represents a tree of labeled nodes connected by parent-child
 |----------|----------|--------|-------------|
 | `label`  | yes      | string | Display text |
 | `id`     | no       | string | Stable identifier for `parent` references. If set, other nodes reference this node by `id`, not `label`. |
-| `parent` | no       | string | `id` (preferred) or `label` of the parent node; omit for root nodes |
+| `parent` | no       | string | `id` (preferred) or `label` of the parent node; omit for root nodes. Following parents must lead to a root. In the `fishbone` view the parent must itself be a root (a cause category) |
 
 ## View values
 
@@ -33,7 +33,7 @@ A hierarchy diagram represents a tree of labeled nodes connected by parent-child
 ## View-specific constraints
 
 **org_chart:** exactly one root node required.  
-**fishbone:** 2–20 root nodes (cause categories); `effect` (or `title` if `effect` is omitted) is rendered as the effect label at the right end of the spine. Recommend 8 or fewer root nodes — 9+ cause categories on the same side of the spine may overlap.  
+**fishbone:** 2–20 root nodes (cause categories); `effect` (or `title` if `effect` is omitted) is rendered as the effect label at the right end of the spine. Recommend 8 or fewer root nodes — the picture grows wider with each one.  
 **mind_map:** exactly one root node required. The root is placed at the center; its subtree radiates outward in all directions. Use for learning maps, brainstorm notes, and topic exploration.
 
 ## Long labels
@@ -220,7 +220,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 - node labels are unique
 - node ids are unique
 - `parent` names another node's id or label, never the node itself
-- exactly one node has no `parent` (the root)
+- exactly one node has no `parent` (the root), and every other node hangs from it
 
 ### `fishbone`
 
@@ -247,6 +247,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 - node ids are unique
 - `parent` names another node's id or label, never the node itself
 - 2 to 20 nodes have no `parent` (the cause categories)
+- the `parent` of every other node is a cause category
 
 ### `mind_map`
 
@@ -272,6 +273,6 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 - node labels are unique
 - node ids are unique
 - `parent` names another node's id or label, never the node itself
-- exactly one node has no `parent` (the root)
+- exactly one node has no `parent` (the root), and every other node hangs from it
 
 <!-- schema:end -->

@@ -266,10 +266,13 @@ fn hierarchy(s: &mut Schema, view: Option<&str>) {
     match view {
         Some("org_chart") | Some("mind_map") => s
             .rules
-            .push("exactly one node has no `parent` (the root)".to_string()),
-        Some("fishbone") => s.rules.push(format!(
-            "{FISHBONE_MIN_CATEGORIES} to {FISHBONE_MAX_CATEGORIES} nodes have no `parent` (the cause categories)"
-        )),
+            .push("exactly one node has no `parent` (the root), and every other node hangs from it".to_string()),
+        Some("fishbone") => {
+            s.rules.push(format!(
+                "{FISHBONE_MIN_CATEGORIES} to {FISHBONE_MAX_CATEGORIES} nodes have no `parent` (the cause categories)"
+            ));
+            s.rules.push("the `parent` of every other node is a cause category".to_string());
+        }
         _ => s.rules.push(format!(
             "without `view`: one node without a `parent` makes an org_chart, more make a fishbone ({FISHBONE_MIN_CATEGORIES} to {FISHBONE_MAX_CATEGORIES} of them)"
         )),

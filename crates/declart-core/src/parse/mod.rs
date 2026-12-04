@@ -420,6 +420,29 @@ fn validate_hierarchy(raw: raw::RawHierarchyDiagram) -> Result<Diagram, DeclartE
             hint: "At least one root node (with no parent) is required".to_string(),
         });
     }
+    if root_count > 0 {
+        // Every node must hang from a root: a ring of parents has no place in the tree.
+        let parent_of = |i: usize| -> Option<usize> {
+            let parent = raw.nodes[i].parent.as_deref()?;
+            raw.nodes
+                .iter()
+                .position(|n| n.id.as_deref() == Some(parent))
+                .or_else(|| raw.nodes.iter().position(|n| n.label == parent))
+        };
+        for i in 0..raw.nodes.len() {
+            let above = std::iter::successors(Some(i), |&n| parent_of(n));
+            if above.take(raw.nodes.len() + 1).count() > raw.nodes.len() {
+                return Err(DeclartError::InvalidValue {
+                    field: "parent".to_string(),
+                    value: raw.nodes[i].parent.clone().unwrap_or_default(),
+                    hint: format!(
+                        "\"{}\" does not hang from a root: its parents lead back around. Remove the parent of one node in the ring",
+                        raw.nodes[i].label
+                    ),
+                });
+            }
+        }
+    }
     let view = match raw.view.as_deref() {
         None => {
             if root_count == 1 {
@@ -468,6 +491,25 @@ fn validate_hierarchy(raw: raw::RawHierarchyDiagram) -> Result<Diagram, DeclartE
         }
         _ => {}
     }
+    if view == HierarchyView::Fishbone {
+        let is_category = |n: &raw::RawHierarchyNode, parent: &str| {
+            n.parent.is_none() && (n.id.as_deref() == Some(parent) || n.label == parent)
+        };
+        for node in &raw.nodes {
+            let Some(parent) = &node.parent else { continue };
+            if !raw.nodes.iter().any(|n| is_category(n, parent)) {
+                return Err(DeclartError::InvalidValue {
+                    field: "parent".to_string(),
+                    value: parent.clone(),
+                    hint: format!(
+                        "the fishbone view has two levels, so the parent of \"{}\" must be a cause category (a node with no parent). Use the org_chart or mind_map view for a deeper tree",
+                        node.label
+                    ),
+                });
+            }
+        }
+    }
+
     let nodes = raw
         .nodes
         .into_iter()
@@ -1153,6 +1195,48 @@ mod tests {
         };
         assert_eq!(d.view, FlowView::Process);
         assert_eq!(d.items.len(), 2);
+    }
+
+    #[test]
+    fn parse_hierarchy_rejects_a_ring_of_parents() {
+        let input = "kind = \"hierarchy\"
+[[nodes]]
+label = \"R\"
+[[nodes]]
+label = \"A\"
+parent = \"B\"
+[[nodes]]
+label = \"B\"
+parent = \"A\"
+";
+        for view in ["org_chart", "mind_map"] {
+            let input = format!("view = \"{view}\"\n{input}");
+            let error = parse(&input).unwrap_err().to_string();
+            assert!(error.contains("does not hang from a root"), "{error}");
+        }
+    }
+
+    #[test]
+    fn parse_fishbone_rejects_a_third_level() {
+        let input = "kind = \"hierarchy\"
+view = \"fishbone\"
+[[nodes]]
+label = \"A\"
+[[nodes]]
+label = \"B\"
+[[nodes]]
+label = \"C\"
+parent = \"A\"
+";
+        assert!(parse(input).is_ok());
+        let deeper = format!(
+            "{input}[[nodes]]
+label = \"D\"
+parent = \"C\"
+"
+        );
+        let error = parse(&deeper).unwrap_err().to_string();
+        assert!(error.contains("two levels"), "{error}");
     }
 
     #[test]
