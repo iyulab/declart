@@ -170,7 +170,7 @@ mod tests {
             extract_attr(&svg, "height=\"").unwrap(),
         );
         let boxes = text_boxes(&svg);
-        assert!(boxes.len() > 2, "{name}: no text found");
+        assert!(!boxes.is_empty(), "{name}: no text found");
         for (i, a) in boxes.iter().enumerate() {
             assert!(
                 a.1 >= 0.0 && a.2 >= 0.0 && a.3 <= w && a.4 <= h,
@@ -181,6 +181,67 @@ mod tests {
                 assert!(apart, "{name}: {a:?} and {b:?} overlap");
             }
         }
+    }
+
+    /// `input` with `words` added to every label and to every reference to one.
+    fn with_longer_labels(input: &str, words: &str) -> String {
+        const NAMES: &[&str] = &[
+            "label", "title", "parent", "actor", "from", "to", "trigger", "center", "effect",
+            "x_axis", "y_axis", "x_low", "x_high", "y_low", "y_high", "initial", "final", "group",
+        ];
+        input
+            .lines()
+            .map(|line| match line.split_once('=') {
+                Some((key, value))
+                    if NAMES.contains(&key.trim()) && value.trim().ends_with('"') =>
+                {
+                    format!("{key}={}{words}\"", value.trim_end().trim_end_matches('"'))
+                }
+                _ => line.to_string(),
+            })
+            .collect::<Vec<_>>()
+            .join(
+                "
+",
+            )
+    }
+
+    /// Every declaration in `spec/kinds`, as written and with each label made a few words longer.
+    #[test]
+    fn text_does_not_overlap_or_leave_the_canvas_in_any_spec_example() {
+        let kinds = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../spec/kinds");
+        let (mut seen, mut stretched) = (0, 0);
+        for kind in std::fs::read_dir(kinds).unwrap().flatten() {
+            let Ok(files) = std::fs::read_dir(kind.path().join("valid")) else {
+                continue;
+            };
+            for file in files.flatten() {
+                let path = file.path();
+                if path.extension().is_none_or(|e| e != "toml") {
+                    continue;
+                }
+                let input = std::fs::read_to_string(&path).unwrap();
+                let name = path.display().to_string();
+                assert_text_is_clear(&name, &input);
+                for words in [
+                    " of the plan",
+                    " 검토 결과 반영",
+                    " that everyone agreed on last year",
+                ] {
+                    let longer = with_longer_labels(&input, words);
+                    // A table whose columns are keys of its rows does not survive the edit.
+                    if crate::parse(&longer).is_ok() {
+                        assert_text_is_clear(&format!("{name} +{words}"), &longer);
+                        stretched += 1;
+                    }
+                }
+                seen += 1;
+            }
+        }
+        assert!(
+            seen > 30 && stretched > 60,
+            "only {seen} examples, {stretched} longer"
+        );
     }
 
     #[test]

@@ -6,7 +6,7 @@ use crate::render::{font, status, svg::SvgBuilder, theme::Theme};
 const CANVAS_WIDTH_MIN: f32 = 800.0;
 const MIN_EVENT_SPACING: f32 = 55.0; // minimum average pixels per event
 const TITLE_AREA: f32 = 50.0;
-const PADDING_H: f32 = 60.0; // horizontal padding for first/last event
+const PADDING_H: f32 = 72.0; // horizontal padding for first/last event
 const AXIS_TOP_MIN: f32 = 30.0; // distance from the title to the axis when the labels need less
 const TICK_HEIGHT: f32 = 10.0;
 const LABEL_GAP: f32 = 6.0; // clearance between a tick, a date row or a label row and the next one
