@@ -29,9 +29,7 @@ without \"…\". A slot's width depends on its siblings, so read a number as a g
 declaration named in the second column and use `declart validate --strict` for the declaration itself.\n\n",
     );
     out.push_str(&format!(
-        "A dash means the engine reports nothing for the slot up to {MAX_PROBED} characters. That is not a \
-promise that any length fits: a slot the engine does not fit at all draws a long label past the picture \
-without a warning.\n\n"
+        "A dash means the engine reports nothing for the slot up to {MAX_PROBED} characters: the slot holds more than that, or the picture grows with the label and a very long one gives a very wide picture.\n\n"
     ));
     let known = views(kind).unwrap();
     let views: Vec<Option<&str>> = if known.is_empty() {

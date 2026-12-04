@@ -31,13 +31,7 @@ pub fn render(diagram: &FishboneDiagram, theme: &Theme) -> String {
     let mut builder = SvgBuilder::new(CANVAS_WIDTH, canvas_h);
 
     if let Some(title) = &diagram.title {
-        builder.text(
-            CANVAS_WIDTH / 2.0,
-            TITLE_AREA / 2.0,
-            title,
-            &theme.title_color.to_hex(),
-            theme.typography.title_size,
-        );
+        builder.title(CANVAS_WIDTH / 2.0, TITLE_AREA / 2.0, title, theme);
     }
 
     // Draw main spine (ends just before the arrowhead)

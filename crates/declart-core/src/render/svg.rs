@@ -1,3 +1,8 @@
+/// Room kept between a title and each side of the canvas.
+const TITLE_INSET: f32 = 12.0;
+/// Most height a title takes — two lines at the default size, inside every kind's title band.
+const TITLE_MAX_HEIGHT: f32 = 46.0;
+
 pub struct SvgBuilder {
     width: f32,
     height: f32,
@@ -263,6 +268,18 @@ impl SvgBuilder {
             r#"<text x="{:.1}" y="{:.1}" fill="{}" font-size="{:.1}" font-family="Noto Sans, sans-serif"{} text-anchor="middle" dominant-baseline="middle">{}</text>"#,
             x, y, fill, font_size, weight, spans
         ));
+    }
+
+    /// Sets a diagram's title centred on (`x`, `y`). A title wider than the canvas is set a little
+    /// smaller, then on two lines, and is cut short with "…" only when that is still not enough.
+    pub fn title(&mut self, x: f32, y: f32, title: &str, theme: &crate::render::theme::Theme) {
+        let half = x.min(self.width - x) - TITLE_INSET;
+        let size = theme.typography.title_size;
+        // Never smaller than a label, so it still reads as the title.
+        let min = theme.typography.label_size.min(size);
+        let (lines, size) =
+            crate::render::font::fit_lines(title, size, min, 2.0 * half, TITLE_MAX_HEIGHT);
+        self.text_lines(x, y, &lines, &theme.title_color.to_hex(), size, None);
     }
 
     pub fn text_rotated(

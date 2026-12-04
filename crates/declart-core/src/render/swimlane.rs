@@ -33,13 +33,7 @@ pub(crate) fn render(d: &FlowDiagram, theme: &Theme) -> String {
 
     // Title
     if let Some(title) = &d.title {
-        b.text(
-            canvas_width / 2.0,
-            title_area / 2.0,
-            title,
-            &theme.title_color.to_hex(),
-            theme.typography.title_size,
-        );
+        b.title(canvas_width / 2.0, title_area / 2.0, title, theme);
     }
 
     let header_top = title_area;
@@ -79,12 +73,20 @@ pub(crate) fn render(d: &FlowDiagram, theme: &Theme) -> String {
             "none",
             0.0,
         );
-        b.text(
+        let (lines, size) = font::fit_lines(
+            actor,
+            theme.typography.label_size,
+            theme.typography.label_size_min,
+            LANE_WIDTH - 2.0 * STEP_H_MARGIN,
+            HEADER_HEIGHT - 4.0,
+        );
+        b.text_lines(
             lane_cx,
             header_top + HEADER_HEIGHT / 2.0,
-            actor,
+            &lines,
             &text_col.to_hex(),
-            theme.typography.label_size,
+            size,
+            None,
         );
     }
 

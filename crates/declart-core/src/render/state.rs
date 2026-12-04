@@ -90,13 +90,7 @@ pub(crate) fn render(d: &StateDiagram, theme: &Theme) -> String {
     let mut b = SvgBuilder::new(layout.width, layout.height);
 
     if let Some(title) = &d.title {
-        b.text(
-            layout.width / 2.0,
-            layout.title_area / 2.0,
-            title,
-            &theme.title_color.to_hex(),
-            theme.typography.title_size,
-        );
+        b.title(layout.width / 2.0, layout.title_area / 2.0, title, theme);
     }
 
     let n = layout.nodes.len();

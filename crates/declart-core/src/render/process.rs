@@ -29,13 +29,7 @@ pub fn render(diagram: &ItemsDiagram, theme: &Theme) -> String {
     let mut builder = SvgBuilder::new(canvas_width, canvas_height);
 
     if let Some(title) = &diagram.title {
-        builder.text(
-            canvas_width / 2.0,
-            TITLE_AREA / 2.0,
-            title,
-            &theme.title_color.to_hex(),
-            theme.typography.title_size,
-        );
+        builder.title(canvas_width / 2.0, TITLE_AREA / 2.0, title, theme);
     }
 
     let box_top = title_y;

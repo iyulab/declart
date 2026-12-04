@@ -56,13 +56,7 @@ pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
     let mut builder = SvgBuilder::new(canvas_w, canvas_h);
 
     if let Some(title) = &diagram.title {
-        builder.text(
-            cx,
-            TITLE_AREA / 2.0,
-            title,
-            &theme.title_color.to_hex(),
-            theme.typography.title_size,
-        );
+        builder.title(cx, TITLE_AREA / 2.0, title, theme);
     }
 
     // Connectors (drawn before nodes)

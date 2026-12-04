@@ -24,13 +24,7 @@ pub fn render(diagram: &ItemsDiagram, theme: &Theme) -> String {
     let mut builder = SvgBuilder::new(CANVAS_W, canvas_height);
 
     if let Some(title) = &diagram.title {
-        builder.text(
-            CENTER_X,
-            title_height / 2.0,
-            title,
-            &theme.title_color.to_hex(),
-            theme.typography.title_size,
-        );
+        builder.title(CENTER_X, title_height / 2.0, title, theme);
     }
 
     // Per-layer color (core = apex, periphery = base), reused for fill and label contrast.

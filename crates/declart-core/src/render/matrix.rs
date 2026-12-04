@@ -39,13 +39,7 @@ pub fn render(diagram: &MatrixDiagram, theme: &Theme) -> String {
     let mut builder = SvgBuilder::new(canvas_w, canvas_h);
 
     if let Some(title) = &diagram.title {
-        builder.text(
-            canvas_w / 2.0,
-            TITLE_AREA / 2.0,
-            title,
-            &theme.title_color.to_hex(),
-            theme.typography.title_size,
-        );
+        builder.title(canvas_w / 2.0, TITLE_AREA / 2.0, title, theme);
     }
 
     // Quadrant backgrounds (4 cells)

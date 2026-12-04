@@ -36,13 +36,7 @@ pub fn render(diagram: &ComparisonDiagram, theme: &Theme) -> String {
     let mut builder = SvgBuilder::new(CANVAS_W, canvas_h);
 
     if let Some(title) = &diagram.title {
-        builder.text(
-            CANVAS_W / 2.0,
-            TITLE_H / 2.0,
-            title,
-            &theme.title_color.to_hex(),
-            theme.typography.title_size,
-        );
+        builder.title(CANVAS_W / 2.0, TITLE_H / 2.0, title, theme);
     }
 
     let header_bg = theme.layers.apex;
