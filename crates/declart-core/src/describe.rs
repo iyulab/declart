@@ -133,27 +133,29 @@ pub fn describe(diagram: &Diagram) -> String {
             format!("Timeline: {}", events.join("; "))
         }
         Diagram::Comparison(d) => {
+            let names = |labels: Vec<&str>| labels.join(", ");
             let rows: Vec<String> = d
                 .rows
                 .iter()
                 .map(|row| {
                     let cells: Vec<String> = d
-                        .cells
+                        .columns
                         .iter()
-                        .filter(|c| &c.row == row)
-                        .map(|c| format!("{} {}", c.column, c.value))
+                        .zip(&row.cells)
+                        .filter(|(_, cell)| !cell.is_empty())
+                        .map(|(column, cell)| format!("{} {}", column.label, cell))
                         .collect();
                     if cells.is_empty() {
-                        row.clone()
+                        row.label.clone()
                     } else {
-                        format!("{}: {}", row, cells.join(", "))
+                        format!("{}: {}", row.label, cells.join(", "))
                     }
                 })
                 .collect();
             format!(
                 "Comparison of {} by {}. {}",
-                d.rows.join(", "),
-                d.columns.join(", "),
+                names(d.rows.iter().map(|r| r.label.as_str()).collect()),
+                names(d.columns.iter().map(|c| c.label.as_str()).collect()),
                 rows.join("; ")
             )
         }

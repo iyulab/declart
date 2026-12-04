@@ -1,189 +1,321 @@
-use crate::model::ComparisonDiagram;
-use crate::render::{font, svg::SvgBuilder, theme::Theme};
+use crate::model::{ComparisonDiagram, Emphasis};
+use crate::render::{
+    font,
+    frame::{Bounds, Frame},
+    svg::SvgBuilder,
+    theme::Theme,
+};
 
-const CANVAS_W: f32 = 800.0;
-const MARGIN: f32 = 20.0;
-const TITLE_H: f32 = 50.0;
-const COL_HEADER_H: f32 = 45.0;
-const ROW_H: f32 = 50.0;
-const ROW_HEADER_W: f32 = 180.0;
-const BOTTOM_PAD: f32 = 20.0;
-const CELL_INSET: f32 = 2.0; // space kept above and below the lines of a label
+/// A column is as wide as its longest text on one line, between these two widths. A table with few
+/// columns lets them be wider: they share [`SHARED_W`] before anything wraps.
+const MIN_COL_W: f32 = 72.0;
+const MAX_COL_W: f32 = 220.0;
+const SHARED_W: f32 = 760.0;
+const MAX_ROW_HEADER_W: f32 = 180.0;
+const PAD_X: f32 = 10.0;
+const PAD_Y: f32 = 10.0;
+/// Most lines of text a cell holds before the text is set smaller, then cut.
+const MAX_LINES: f32 = 3.0;
+/// How much wider than the measured regular weight a bold text is drawn, at most.
+const BOLD: f32 = 1.1;
 const BORDER_W: f32 = 1.0;
+const PRIMARY_W: f32 = 3.0;
+
+type Fitted = (Vec<String>, f32);
 
 pub fn render(diagram: &ComparisonDiagram, theme: &Theme) -> String {
-    let n_rows = diagram.rows.len();
-    let n_cols = diagram.columns.len();
+    let label_size = theme.typography.label_size;
 
-    let title_h = if diagram.title.is_some() {
-        TITLE_H
-    } else {
-        MARGIN
-    };
-    let table_w = CANVAS_W - 2.0 * MARGIN;
-    let data_w = table_w - ROW_HEADER_W;
-    let cell_w = if n_cols > 0 {
-        data_w / n_cols as f32
-    } else {
-        data_w
-    };
+    let primary = |e: &Option<Emphasis>| matches!(e, Some(Emphasis::Primary));
 
-    let canvas_h = title_h + COL_HEADER_H + n_rows as f32 * ROW_H + BOTTOM_PAD;
-    let table_left = MARGIN;
-    let table_top = title_h;
+    // ---- sizes, from the content ----
+    let weight = |bold: bool| if bold { BOLD } else { 1.0 };
+    let natural =
+        |text: &str, bold: bool| font::measure_text(text, label_size) * weight(bold) + 2.0 * PAD_X;
+    let row_header_w = diagram
+        .rows
+        .iter()
+        .map(|r| natural(&r.label, primary(&r.emphasis)))
+        .fold(MIN_COL_W, f32::max)
+        .min(MAX_ROW_HEADER_W);
+    let most = ((SHARED_W - row_header_w) / diagram.columns.len() as f32).max(MAX_COL_W);
+    let col_w: Vec<f32> = diagram
+        .columns
+        .iter()
+        .enumerate()
+        .map(|(ci, column)| {
+            diagram
+                .rows
+                .iter()
+                .map(|r| {
+                    natural(
+                        &r.cells[ci],
+                        primary(&r.emphasis) || primary(&column.emphasis),
+                    )
+                })
+                .fold(natural(&column.label, true).max(MIN_COL_W), f32::max)
+                .min(most)
+        })
+        .collect();
 
-    let mut builder = SvgBuilder::new(CANVAS_W, canvas_h);
-
-    if let Some(title) = &diagram.title {
-        builder.title(CANVAS_W / 2.0, TITLE_H / 2.0, title, theme);
-    }
-
-    let fit = |label: &str, width: f32, height: f32| {
+    let fit = |text: &str, width: f32, bold: bool| -> Fitted {
         font::fit_lines(
-            label,
-            theme.typography.label_size,
+            text,
+            label_size,
             theme.typography.label_size_min,
-            width,
-            height - 2.0 * CELL_INSET,
+            // A hair more than was measured, so a text the column was sized for is not wrapped.
+            (width - 2.0 * PAD_X) / weight(bold) + 0.1,
+            MAX_LINES * label_size * font::LINE_HEIGHT + 0.1,
         )
     };
+    let height = |texts: &[Fitted]| {
+        texts
+            .iter()
+            .map(|(lines, size)| lines.len().max(1) as f32 * size * font::LINE_HEIGHT)
+            .fold(label_size * font::LINE_HEIGHT, f32::max)
+            + 2.0 * PAD_Y
+    };
+    let headers: Vec<Fitted> = diagram
+        .columns
+        .iter()
+        .zip(&col_w)
+        .map(|(c, w)| fit(&c.label, *w, true))
+        .collect();
+    let header_h = height(&headers);
+    // The row's own label first, then its cells.
+    let rows: Vec<Vec<Fitted>> = diagram
+        .rows
+        .iter()
+        .map(|row| {
+            let bold = primary(&row.emphasis);
+            std::iter::once(fit(&row.label, row_header_w, bold))
+                .chain(
+                    (row.cells.iter().zip(&diagram.columns).zip(&col_w))
+                        .map(|((cell, c), w)| fit(cell, *w, bold || primary(&c.emphasis))),
+                )
+                .collect()
+        })
+        .collect();
+    let row_h: Vec<f32> = rows.iter().map(|r| height(r)).collect();
 
-    let header_bg = theme.layers.apex;
-    let header_fg = theme.text_on(&header_bg);
+    let mut content = Bounds::empty();
+    let table_w = row_header_w + col_w.iter().sum::<f32>();
+    let table_h = header_h + row_h.iter().sum::<f32>();
+    content.add(0.0, 0.0, table_w, table_h);
+    let frame = Frame::around(content, diagram.title.as_deref(), theme);
+    let (left, top) = (frame.dx, frame.dy);
+    let (right, bottom) = (left + table_w, top + table_h);
 
-    let row_hdr_bg = theme.layers.apex.interpolate(&theme.layers.base, 0.3);
-    let row_hdr_fg = theme.text_on(&row_hdr_bg);
+    // The left edge of every column and the top edge of every row, with the far edge last.
+    let edges = |start: f32, sizes: &[f32]| -> Vec<f32> {
+        let mut at = start;
+        std::iter::once(start)
+            .chain(sizes.iter().map(|s| {
+                at += s;
+                at
+            }))
+            .collect()
+    };
+    let xs = edges(left + row_header_w, &col_w);
+    let ys = edges(top + header_h, &row_h);
 
-    let even_bg = theme.layers.base.interpolate(&theme.background, 0.5);
-    let odd_bg = theme.background;
+    // ---- drawing ----
+    let mut svg = SvgBuilder::new(frame.width, frame.height);
+    if let Some(title) = &diagram.title {
+        svg.title(frame.width / 2.0, Frame::TITLE_Y, title, theme);
+    }
 
-    // Corner cell (top-left)
-    builder.polygon_stroked(
-        &rect(table_left, table_top, ROW_HEADER_W, COL_HEADER_H),
-        &header_bg.to_hex(),
+    let col_header = theme.layers.apex;
+    let row_header = theme.layers.apex.interpolate(&theme.layers.base, 0.3);
+    let secondary = |color: &crate::render::theme::Color, e: &Option<Emphasis>| match e {
+        Some(Emphasis::Secondary) => color.interpolate(&theme.layers.base, 0.7),
+        _ => *color,
+    };
+
+    svg.polygon(
+        &rect(left, top, row_header_w, header_h),
+        &col_header.to_hex(),
         "none",
-        0.0,
     );
-
-    // Column header cells
-    for (ci, col_label) in diagram.columns.iter().enumerate() {
-        let cx = table_left + ROW_HEADER_W + ci as f32 * cell_w;
-        builder.polygon_stroked(
-            &rect(cx, table_top, cell_w, COL_HEADER_H),
-            &header_bg.to_hex(),
+    for (ci, column) in diagram.columns.iter().enumerate() {
+        let fill = secondary(&col_header, &column.emphasis);
+        svg.polygon(
+            &rect(xs[ci], top, col_w[ci], header_h),
+            &fill.to_hex(),
             "none",
-            0.0,
         );
-        let (lines, size) = fit(col_label, cell_w - 12.0, COL_HEADER_H);
-        builder.text_lines(
-            cx + cell_w / 2.0,
-            table_top + COL_HEADER_H / 2.0,
-            &lines,
-            &header_fg.to_hex(),
-            size,
+        let (lines, size) = &headers[ci];
+        svg.text_lines(
+            xs[ci] + col_w[ci] / 2.0,
+            top + header_h / 2.0,
+            lines,
+            &theme.text_on(&fill).to_hex(),
+            *size,
             Some(true),
         );
     }
 
-    // Row cells
-    for (ri, row_label) in diagram.rows.iter().enumerate() {
-        let ry = table_top + COL_HEADER_H + ri as f32 * ROW_H;
-        let cell_bg = if ri % 2 == 0 { even_bg } else { odd_bg };
-
-        // Row header cell
-        builder.polygon_stroked(
-            &rect(table_left, ry, ROW_HEADER_W, ROW_H),
-            &row_hdr_bg.to_hex(),
+    let even = theme.layers.base.interpolate(&theme.background, 0.5);
+    let odd = theme.background;
+    for (ri, row) in diagram.rows.iter().enumerate() {
+        let fill = secondary(&row_header, &row.emphasis);
+        let mid = ys[ri] + row_h[ri] / 2.0;
+        svg.polygon(
+            &rect(left, ys[ri], row_header_w, row_h[ri]),
+            &fill.to_hex(),
             "none",
-            0.0,
         );
-        let (lines, size) = fit(row_label, ROW_HEADER_W - 16.0, ROW_H);
-        builder.text_lines(
-            table_left + ROW_HEADER_W / 2.0,
-            ry + ROW_H / 2.0,
-            &lines,
-            &row_hdr_fg.to_hex(),
-            size,
-            Some(false),
+        let (lines, size) = &rows[ri][0];
+        svg.text_lines(
+            left + row_header_w / 2.0,
+            mid,
+            lines,
+            &theme.text_on(&fill).to_hex(),
+            *size,
+            Some(primary(&row.emphasis)),
         );
 
-        // Data cells (background only)
-        for ci in 0..n_cols {
-            let cx = table_left + ROW_HEADER_W + ci as f32 * cell_w;
-            builder.polygon_stroked(&rect(cx, ry, cell_w, ROW_H), &cell_bg.to_hex(), "none", 0.0);
-        }
-    }
-
-    // Cell values
-    for cell in &diagram.cells {
-        let ri = diagram.rows.iter().position(|r| r == &cell.row);
-        let ci = diagram.columns.iter().position(|c| c == &cell.column);
-        if let (Some(ri), Some(ci)) = (ri, ci) {
-            let cx = table_left + ROW_HEADER_W + ci as f32 * cell_w;
-            let ry = table_top + COL_HEADER_H + ri as f32 * ROW_H;
-            let cell_bg = if ri % 2 == 0 { even_bg } else { odd_bg };
-            let text_fg = theme.text_on(&cell_bg);
-            let (lines, size) = fit(&cell.value, cell_w - 12.0, ROW_H);
-            builder.text_lines(
-                cx + cell_w / 2.0,
-                ry + ROW_H / 2.0,
-                &lines,
-                &text_fg.to_hex(),
-                size,
-                None,
+        let fill = if ri % 2 == 0 { even } else { odd };
+        svg.polygon(
+            &rect(xs[0], ys[ri], right - xs[0], row_h[ri]),
+            &fill.to_hex(),
+            "none",
+        );
+        for (ci, column) in diagram.columns.iter().enumerate() {
+            let (lines, size) = &rows[ri][ci + 1];
+            if row.cells[ci].is_empty() {
+                continue;
+            }
+            svg.text_lines(
+                xs[ci] + col_w[ci] / 2.0,
+                mid,
+                lines,
+                &theme.text_on(&fill).to_hex(),
+                *size,
+                (primary(&row.emphasis) || primary(&column.emphasis)).then_some(true),
             );
         }
     }
 
-    // Grid border lines
     let border = theme
         .layers
         .apex
         .interpolate(&theme.background, 0.5)
         .to_hex();
-    let table_right = table_left + table_w;
-    let table_bottom = table_top + COL_HEADER_H + n_rows as f32 * ROW_H;
-
-    // Horizontal lines (below each row)
-    for i in 0..=(n_rows as u32) {
-        let ly = table_top + COL_HEADER_H + i as f32 * ROW_H;
-        builder.line(table_left, ly, table_right, ly, &border, BORDER_W);
+    for y in std::iter::once(&top).chain(&ys) {
+        svg.line(left, *y, right, *y, &border, BORDER_W);
     }
-    // Outer top border (column header top)
-    builder.line(
-        table_left,
-        table_top,
-        table_right,
-        table_top,
-        &border,
-        BORDER_W,
-    );
-
-    // Vertical lines (right edge of each column section)
-    builder.line(
-        table_left,
-        table_top,
-        table_left,
-        table_bottom,
-        &border,
-        BORDER_W,
-    );
-    builder.line(
-        table_left + ROW_HEADER_W,
-        table_top,
-        table_left + ROW_HEADER_W,
-        table_bottom,
-        &border,
-        BORDER_W,
-    );
-    for ci in 1..=n_cols {
-        let lx = table_left + ROW_HEADER_W + ci as f32 * cell_w;
-        builder.line(lx, table_top, lx, table_bottom, &border, BORDER_W);
+    for x in std::iter::once(&left).chain(&xs) {
+        svg.line(*x, top, *x, bottom, &border, BORDER_W);
     }
 
-    builder.build(theme.backdrop_fill().as_deref())
+    // The primary column and row are ringed over the grid.
+    let ring = theme.layers.apex.to_hex();
+    for (ci, _) in diagram
+        .columns
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| primary(&c.emphasis))
+    {
+        svg.polygon_stroked(
+            &rect(xs[ci], top, col_w[ci], table_h),
+            "none",
+            &ring,
+            PRIMARY_W,
+        );
+    }
+    for (ri, _) in diagram
+        .rows
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| primary(&r.emphasis))
+    {
+        svg.polygon_stroked(
+            &rect(left, ys[ri], table_w, row_h[ri]),
+            "none",
+            &ring,
+            PRIMARY_W,
+        );
+    }
+
+    svg.build(theme.backdrop_fill().as_deref())
 }
 
 fn rect(x: f32, y: f32, w: f32, h: f32) -> [(f32, f32); 4] {
     [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::render::{render_diagnosed, DEFAULT_THEME};
+
+    fn table(columns: &[&str], rows: &[(&str, &[&str])], extra: &str) -> String {
+        let mut s = String::from("kind = \"comparison\"\n");
+        for c in columns {
+            s += &format!("[[columns]]\nlabel = \"{c}\"\n");
+        }
+        for (label, cells) in rows {
+            s += &format!("[[rows]]\nlabel = \"{label}\"\ncells = {cells:?}\n");
+        }
+        s + extra
+    }
+
+    fn draw(input: &str) -> (String, usize, f32) {
+        let (svg, notes) =
+            render_diagnosed(&crate::parse(input).unwrap(), &DEFAULT_THEME, None).unwrap();
+        let w = svg
+            .split("width=\"")
+            .nth(1)
+            .unwrap()
+            .split('"')
+            .next()
+            .unwrap();
+        (svg.clone(), notes.len(), w.parse().unwrap())
+    }
+
+    #[test]
+    fn the_table_grows_with_its_columns_and_keeps_every_cell_whole() {
+        let columns: Vec<String> = (1..=16).map(|i| format!("Quarter {i}")).collect();
+        let columns: Vec<&str> = columns.iter().map(String::as_str).collect();
+        let cells = vec!["1,250,000"; 16];
+        let rows: Vec<(&str, &[&str])> = vec![("Revenue", &cells); 20];
+        let (_, notes, wide) = draw(&table(&columns, &rows, ""));
+        assert_eq!(notes, 0);
+        let (_, _, narrow) = draw(&table(&columns[..2], &[("Revenue", &cells[..2])], ""));
+        assert!(narrow < 400.0 && wide > 1200.0, "{narrow} {wide}");
+    }
+
+    #[test]
+    fn a_column_is_as_wide_as_its_own_text() {
+        let long = "Delivered in the second half";
+        let (_, notes, both) = draw(&table(&["A", "B"], &[("r", &[long, long])], ""));
+        let (_, _, one) = draw(&table(&["A", "B"], &[("r", &[long, "x"])], ""));
+        assert_eq!(notes, 0);
+        assert!(one < both - 50.0, "{one} {both}");
+    }
+
+    #[test]
+    fn a_primary_column_is_bold_and_ringed_and_a_secondary_one_is_paler() {
+        let base = table(&["A"], &[("r", &["v"])], "");
+        let with = |e: &str| {
+            draw(
+                &table(
+                    &["A"],
+                    &[("r", &["v"])],
+                    &format!("[[columns]]\nlabel = \"B\"\nemphasis = \"{e}\"\n"),
+                )
+                .replace("[\"v\"]", "[\"v\", \"w\"]"),
+            )
+            .0
+        };
+        let count = |svg: &str, what: &str| svg.matches(what).count();
+        assert_eq!(count(&draw(&base).0, "stroke-width=\"3.0\""), 0);
+        let (p, s) = (with("primary"), with("secondary"));
+        assert_eq!(
+            count(&p, "font-weight=\"bold\""),
+            count(&s, "font-weight=\"bold\"") + 1
+        );
+        assert!(p.contains("stroke-width=\"3") && !s.contains("stroke-width=\"3"));
+        assert_ne!(p, s);
+    }
 }

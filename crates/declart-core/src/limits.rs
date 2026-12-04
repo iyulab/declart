@@ -306,13 +306,8 @@ fn comparison(view: &str, columns: &[String], rows: &[String], cells: &[String])
         s.push_str(&format!("[[columns]]\nlabel = \"{column}\"\n"));
     }
     for (r, row) in rows.iter().enumerate() {
-        s.push_str(&format!("[[rows]]\nlabel = \"{row}\"\n"));
-        for (c, column) in columns.iter().enumerate() {
-            s.push_str(&format!(
-                "\"{column}\" = \"{}\"\n",
-                cells[r * columns.len() + c]
-            ));
-        }
+        let cells = &cells[r * columns.len()..][..columns.len()];
+        s.push_str(&format!("[[rows]]\nlabel = \"{row}\"\ncells = {cells:?}\n"));
     }
     s
 }
@@ -435,7 +430,7 @@ fn slots(kind: &str, view: &str) -> Vec<Slot> {
             slot("rows[].label", 2, "2 columns, 2 rows", |v, l| {
                 comparison(v, &[filler(0), filler(1)], l, &vec![filler(2); 4])
             }),
-            slot("rows[].<column>", 4, "2 columns, 2 rows", |v, l| {
+            slot("rows[].cells[]", 4, "2 columns, 2 rows", |v, l| {
                 comparison(v, &[filler(0), filler(1)], &[filler(2), filler(3)], l)
             }),
         ],

@@ -368,11 +368,12 @@ fn venn(s: &mut Schema) {
 }
 
 fn comparison(s: &mut Schema) {
+    let emphasis = || choice("emphasis", names(EMPHASES), false);
     s.collections.push(collection(
         "columns",
         1,
         Some(COMPARISON_MAX_COLUMNS),
-        vec![text("label", true, None)],
+        vec![text("label", true, None), emphasis()],
     ));
     s.collections.push(collection(
         "rows",
@@ -380,17 +381,17 @@ fn comparison(s: &mut Schema) {
         Some(COMPARISON_MAX_ROWS),
         vec![
             text("label", true, None),
-            text(
-                "<column>",
-                false,
-                Some("one key per declared column, named by the column's label; its value is the cell"),
+            typed(
+                "cells",
+                FieldType::StringList,
+                true,
+                Some("one text per column, in the order of the columns; `\"\"` is an empty cell"),
             ),
+            emphasis(),
         ],
     ));
     s.rules
-        .push("a column is not labelled `label` (the row field uses that name)".to_string());
-    s.rules
-        .push("a row has no key that is not a declared column".to_string());
+        .push("every row has exactly as many `cells` as there are columns".to_string());
 }
 
 fn state(s: &mut Schema) {

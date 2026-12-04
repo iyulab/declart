@@ -1,0 +1,60 @@
+kind = "comparison"
+title = "Rollout by Quarter"
+
+[[columns]]
+label = "2024 Q1"
+
+[[columns]]
+label = "2024 Q2"
+
+[[columns]]
+label = "2024 Q3"
+
+[[columns]]
+label = "2024 Q4"
+
+[[columns]]
+label = "2025 Q1"
+
+[[columns]]
+label = "2025 Q2"
+
+[[columns]]
+label = "2025 Q3"
+
+[[columns]]
+label = "2025 Q4"
+emphasis = "primary"
+
+[[columns]]
+label = "2026 Q1"
+emphasis = "secondary"
+
+[[columns]]
+label = "2026 Q2"
+emphasis = "secondary"
+
+[[rows]]
+label = "Sites in operation"
+cells = ["3", "3", "4", "6", "6", "8", "9", "12", "14", "16"]
+
+[[rows]]
+label = "Throughput"
+emphasis = "primary"
+cells = ["1,240", "1,310", "1,480", "2,050", "2,120", "2,900", "3,150", "4,400", "5,000", "5,600"]
+
+[[rows]]
+label = "On-time delivery"
+cells = ["91%", "92%", "90%", "88%", "93%", "94%", "95%", "96%", "96%", "97%"]
+
+[[rows]]
+label = "Staff"
+cells = ["42", "44", "51", "70", "72", "88", "95", "120", "132", "140"]
+
+[[rows]]
+label = "Open incidents"
+cells = ["7", "5", "9", "14", "6", "4", "4", "3", "", ""]
+
+[[rows]]
+label = "Status of the rollout"
+cells = ["Pilot", "Pilot", "First region", "Second region", "Review", "Third region", "Third region", "All regions live", "Planned", "Planned"]

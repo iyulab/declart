@@ -589,13 +589,11 @@ label = "Criterion 2"
 
 [[rows]]
 label = "Option A"
-"Criterion 1" = "★★★"
-"Criterion 2" = "★★"
+cells = ["★★★", "★★"]
 
 [[rows]]
 label = "Option B"
-"Criterion 1" = "★★"
-"Criterion 2" = "★★★★"
+cells = ["★★", "★★★★"]
 "#,
         ),
         "state" => Some(

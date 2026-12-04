@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- **Breaking: a `comparison` row lists its cells in `cells`, in the order of the columns.** A row had one key per column, named by the column's label, so renaming a column meant editing every row, and a name with a space or in Korean had to be quoted. Write one text per column and `""` for an empty cell: `Cost = "Low"` / `"Lead time" = "3 weeks"` becomes `cells = ["Low", "3 weeks"]`. An old declaration is an error that names the columns in order; a row with too few or too many cells is an error too. A column may now be labelled `label`. **Rust API**: `ComparisonDiagram` holds `ComparisonColumn` and `ComparisonRow { label, emphasis, cells }`; `ComparisonCell` is gone.
+- **A `comparison` grows with its content**: a column is as wide as its longest text and a row as tall as it needs, on a canvas drawn close around the table, instead of equal columns on 800px. It takes 16 columns and 20 rows (8 and 10 before), and columns and rows take `emphasis`.
+
 ### Fixed
 
 - **A long title stays inside the picture.** Every kind drew its `title` on one line whatever its length, so on a narrow diagram a title of about forty letters ran past both edges and was clipped, with no diagnostic. A title wider than the canvas is now set a little smaller, then on two lines, and is cut with "…" only when that is still too long (`label_truncated`; `declart validate --strict` fails on it). `limits` gives a capacity for `title` in every kind. Titles that fitted are drawn as before.

@@ -161,7 +161,7 @@ The test: *"What is the relationship between these items?"* If the answer change
 | `matrix` | Two-axis position | Are items placed in a 2×2 grid? |
 | `hub_spoke` | Radial connection | Do items radiate from a center? |
 | `venn` | Set intersection | Are items overlapping groups? |
-| `comparison` | Criteria evaluation | Are items evaluated against columns? |
+| `comparison` | Criteria evaluation | Is it a table — items against criteria, options or points in time? |
 | `state` | Named lifecycle | Do items move between named states? |
 | `system` | Bounded components and links | Are components grouped in boundaries or linked beyond a tree? |
 

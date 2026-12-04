@@ -62,7 +62,9 @@ fn fixture(kind: &str, view: Option<&str>) -> Value {
         "hub_spoke" => json!({ "kind": kind, "center": "C", "spokes": labelled("L", 2) }),
         "venn" => json!({ "kind": kind, "sets": labelled("L", 2) }),
         "comparison" => {
-            json!({ "kind": kind, "columns": labelled("C", 1), "rows": labelled("R", 1) })
+            // The sample list of texts has two.
+            json!({ "kind": kind, "columns": labelled("C", 2),
+                "rows": [{ "label": "R0", "cells": ["a", "b"] }] })
         }
         "state" => json!({ "kind": kind, "states": labelled("L", 2) }),
         "system" => json!({ "kind": kind, "nodes": [
@@ -202,7 +204,6 @@ fn belongs_to_a_rule(kind: &str, collection: &str, field: &str) -> bool {
         (kind, collection, field),
         ("timeline", "events", "date" | "start" | "end")
             | ("hierarchy", "nodes", "parent")
-            | ("comparison", "rows", "<column>")
             | ("matrix", "quadrants", "position")
             | ("system", "groups", "parent")
             | ("system", "nodes", "group")
@@ -364,6 +365,10 @@ fn with_count(v: &Value, c: &Collection, n: usize) -> Value {
         })
         .collect();
     v[c.name] = Value::Array(elements);
+    // A row has one cell per column.
+    if c.name == "columns" {
+        v["rows"][0]["cells"] = json!(vec!["x"; n]);
+    }
     v
 }
 
@@ -488,10 +493,10 @@ fn violations(kind: &str, view: Option<&str>) -> Vec<Vec<Mutation>> {
                 )
             })],
         ],
-        ("comparison", _) => vec![
-            vec![m(|v| push(v, "columns", json!({ "label": "label" })))],
-            vec![m(|v| v["rows"][0]["nope"] = json!("x"))],
-        ],
+        ("comparison", _) => vec![vec![
+            m(|v| v["rows"][0]["cells"] = json!(["a"])),
+            m(|v| v["rows"][0]["cells"] = json!(["a", "b", "c"])),
+        ]],
         ("state", _) => vec![
             vec![m(|v| push(v, "states", json!({ "label": "L0" })))],
             vec![m(|v| {
@@ -636,18 +641,6 @@ fn every_field_the_parser_reads_is_listed() {
                 .find(|c| c.name == name)
                 .unwrap();
             ensure(&mut v, &c);
-            if (*kind, name) == ("comparison", "rows") {
-                // A row takes any key as a cell, so the parser has no list: it refuses a key that
-                // is not a column instead.
-                v["rows"][0]["__probe__"] = json!("x");
-                let e = parse_json(&v.to_string()).unwrap_err().to_string();
-                assert!(e.contains("not a declared column"), "{e}");
-                assert_eq!(
-                    listed,
-                    BTreeSet::from(["label".to_string(), "<column>".to_string()])
-                );
-                continue;
-            }
             let read = fields_the_parser_reads(&v, Some((name, 0)));
             assert_eq!(read, listed, "{kind}: fields of {name}");
         }

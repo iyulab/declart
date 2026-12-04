@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Presents a matrix of items (rows) evaluated against criteria (columns). Each cell value is declared inline within the row entry.
+Presents items (rows) against criteria, options or points in time (columns), as a table of text. Each row lists its cells in the order of the columns.
 
 ## TOML Schema
 
@@ -11,31 +11,32 @@ kind = "comparison"
 title = <string>?         # optional diagram title
 
 [[columns]]
-label = <string>          # evaluation criterion (required, unique)
+label = <string>          # criterion, option or point in time (required)
+emphasis = "primary" | "secondary"   # optional
 
 [[rows]]
-label = <string>          # item being compared (required, unique)
-<ColumnLabel> = <string>  # cell value for that column (optional, omit = empty cell)
+label = <string>          # item being compared (required)
+cells = [<string>, ...]   # one text per column, in column order; "" = empty cell (required)
+emphasis = "primary" | "secondary"   # optional
 ```
 
 ### Constraints
 
 | Constraint | Rule |
 |-----------|------|
-| Rows | 1–10 |
-| Columns | 1–8 |
-| Column label | Must not be `"label"` (reserved for the row identifier) |
-| Cell keys in rows | Must match a declared `columns[].label`; unknown keys are an error |
-| Missing cells | Treated as empty (allowed) |
+| Rows | 1–20 |
+| Columns | 1–16 |
+| `cells` | Exactly as many as there are columns. A missing cell is an error, not an empty one: the cells after it would all be one column off |
+
+A cell is text. Merged cells, totals and the format of a single cell are a spreadsheet's job.
 
 ## Rendering Specification
 
-- **Canvas**: 800px wide, height = title_area + 45px column header + rows × 50px + 20px padding
-- **Row header column**: 180px wide, apex-tinted background
-- **Column header row**: 45px tall, apex color background, bold white/dark text
-- **Data cells**: 50px tall, equal width distributing remaining canvas; alternating even/odd row backgrounds
-- **Grid borders**: 1px lines using apex-background interpolated color
-- **Text**: the theme's label size; a label wider than its cell wraps, then shrinks, and is cut with `…` only when it still does not fit
+- **Canvas**: drawn close around the table, so it grows with the columns and rows
+- **Columns**: each as wide as its longest text, from 72px up to 220px — wider when there are few columns. A longer text wraps onto up to three lines, then shrinks, and is cut with `…` only when it still does not fit
+- **Rows**: each as tall as its text
+- **Header row and row labels**: apex-tinted; cells alternate between two row backgrounds
+- **Emphasis**: a `primary` column or row is ringed and its cells are bold; a `secondary` one has a paler header
 
 ## Example
 
@@ -51,25 +52,25 @@ label = "Ecosystem"
 
 [[rows]]
 label = "React"
-Performance = "★★★★"
-Ecosystem = "★★★★★"
+cells = ["★★★★", "★★★★★"]
 
 [[rows]]
 label = "Vue"
-Performance = "★★★★"
-Ecosystem = "★★★"
+cells = ["★★★★", "★★★"]
 ```
 
 ## Example Files
 
-- `valid/basic.toml` — 2 rows × 2 columns, inline cells
+- `valid/basic.toml` — 2 rows × 2 columns
 - `valid/no_title.toml` — title omitted
-- `valid/empty_cells.toml` — no cells defined (sparse table)
+- `valid/empty_cells.toml` — every cell empty
+- `valid/dense_over_time.toml` — ten points in time, with a primary row and column
 - `valid/basic.json` — JSON format
 - `invalid/no_rows.toml` — missing rows → error
 - `invalid/no_columns.toml` — missing columns → error
-- `invalid/invalid_cell_ref.toml` — row uses undeclared column key → error
-- `invalid/too_many_columns.toml` — 9 columns exceeds limit → error
+- `invalid/cells_named_by_column.toml` — cells as keys named by column, the shape before `cells` → error that says how to change it
+- `invalid/too_few_cells.toml` — fewer cells than columns → error
+- `invalid/too_many_columns.toml`, `invalid/too_many_rows.toml` — over the limit → error
 
 <!-- limits:start — generated; do not edit by hand -->
 ## Label capacity
@@ -80,10 +81,10 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `columns[].label` | 2 columns, 2 rows | 38 / 81 | 74 / — |
-| `rows[].label` | 2 columns, 2 rows | 22 / 48 | 43 / 92 |
-| `rows[].<column>` | 2 columns, 2 rows | 38 / 81 | 74 / — |
-| `title` | 2 columns, 2 rows | 86 / 110 | — / — |
+| `columns[].label` | 2 columns, 2 rows | 63 / 87 | 117 / — |
+| `rows[].label` | 2 columns, 2 rows | 33 / 48 | 64 / 90 |
+| `rows[].cells[]` | 2 columns, 2 rows | 69 / 96 | — / — |
+| `title` | 2 columns, 2 rows | 50 / 64 | 95 / — |
 
 <!-- limits:end -->
 
@@ -99,22 +100,23 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 | `kind` | enum | yes | `comparison` |
 | `title` | string | no |  |
 
-**`columns`** — 1 to 8 elements
+**`columns`** — 1 to 16 elements
 
 | Field | Type | Required | Values / meaning |
 |-------|------|----------|------------------|
 | `label` | string | yes |  |
+| `emphasis` | enum | no | `primary`, `secondary` |
 
-**`rows`** — 1 to 10 elements
+**`rows`** — 1 to 20 elements
 
 | Field | Type | Required | Values / meaning |
 |-------|------|----------|------------------|
 | `label` | string | yes |  |
-| `<column>` | string | no | one key per declared column, named by the column's label; its value is the cell |
+| `cells` | string[] | yes | one text per column, in the order of the columns; `""` is an empty cell |
+| `emphasis` | enum | no | `primary`, `secondary` |
 
 **Rules**
 
-- a column is not labelled `label` (the row field uses that name)
-- a row has no key that is not a declared column
+- every row has exactly as many `cells` as there are columns
 
 <!-- schema:end -->

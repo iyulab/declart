@@ -1,8 +1,5 @@
 kind = "comparison"
 
-[[rows]]
-label = "A"
-
 [[columns]]
 label = "C1"
 
@@ -29,3 +26,31 @@ label = "C8"
 
 [[columns]]
 label = "C9"
+
+[[columns]]
+label = "C10"
+
+[[columns]]
+label = "C11"
+
+[[columns]]
+label = "C12"
+
+[[columns]]
+label = "C13"
+
+[[columns]]
+label = "C14"
+
+[[columns]]
+label = "C15"
+
+[[columns]]
+label = "C16"
+
+[[columns]]
+label = "C17"
+
+[[rows]]
+label = "A"
+cells = ["x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x"]

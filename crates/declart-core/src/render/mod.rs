@@ -229,7 +229,7 @@ mod tests {
                     " that everyone agreed on last year",
                 ] {
                     let longer = with_longer_labels(&input, words);
-                    // A table whose columns are keys of its rows does not survive the edit.
+                    // An edit that breaks a reference is skipped.
                     if crate::parse(&longer).is_ok() {
                         assert_text_is_clear(&format!("{name} +{words}"), &longer);
                         stretched += 1;

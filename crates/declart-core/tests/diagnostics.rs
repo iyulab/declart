@@ -197,7 +197,7 @@ label = \"B\"
 label = \"c\"
 [[rows]]
 label = \"r\"
-c = \"v\"
+cells = [\"v\"]
 "
         .to_string(),
         state("A"),

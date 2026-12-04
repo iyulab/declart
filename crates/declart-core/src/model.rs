@@ -236,27 +236,30 @@ pub(crate) struct OrgChartDiagram {
     pub nodes: Vec<OrgChartNode>,
 }
 
-/// A single cell in a comparison table.
+/// A column of a comparison table.
 #[derive(Debug, Clone)]
-pub struct ComparisonCell {
-    /// Label of the row this cell belongs to.
-    pub row: String,
-    /// Label of the column this cell belongs to.
-    pub column: String,
-    /// Display value for this cell. Empty string if omitted.
-    pub value: String,
+pub struct ComparisonColumn {
+    pub label: String,
+    pub emphasis: Option<Emphasis>,
 }
 
-/// Model for the Comparison table kind — rows × columns with optional cell values.
+/// A row of a comparison table.
+#[derive(Debug, Clone)]
+pub struct ComparisonRow {
+    pub label: String,
+    pub emphasis: Option<Emphasis>,
+    /// One text per column, in the order of the columns. An empty text is an empty cell.
+    pub cells: Vec<String>,
+}
+
+/// Model for the Comparison table kind — rows × columns of text.
 #[derive(Debug, Clone)]
 pub struct ComparisonDiagram {
     pub title: Option<String>,
-    /// Row labels (items being compared).
-    pub rows: Vec<String>,
-    /// Column labels (criteria / attributes).
-    pub columns: Vec<String>,
-    /// Cell values. Missing (row, column) combinations are treated as empty.
-    pub cells: Vec<ComparisonCell>,
+    /// Criteria / attributes / points in time.
+    pub columns: Vec<ComparisonColumn>,
+    /// The items compared.
+    pub rows: Vec<ComparisonRow>,
 }
 
 /// Semantic lifecycle role for a state node.

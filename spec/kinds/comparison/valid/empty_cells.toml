@@ -9,6 +9,8 @@ label = "Y"
 
 [[rows]]
 label = "A"
+cells = ["", ""]
 
 [[rows]]
 label = "B"
+cells = ["", ""]

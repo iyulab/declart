@@ -1,8 +1,0 @@
-kind = "comparison"
-
-[[columns]]
-label = "X"
-
-[[rows]]
-label = "A"
-NONEXISTENT = "oops"

@@ -452,20 +452,18 @@ label = "Ecosystem"
 
 [[rows]]
 label = "React"
-Performance = "★★★★"
-Ecosystem = "★★★★★"
+cells = ["★★★★", "★★★★★"]
 
 [[rows]]
 label = "Vue"
-Performance = "★★★★"
-Ecosystem = "★★★"
+cells = ["★★★★", "★★★"]
 
 [[rows]]
 label = "Svelte"
-Performance = "★★★★★"
+cells = ["★★★★★", ""]
 ```
 
-> **Limits**: 1–10 rows, 1–8 columns. Declare `[[columns]]` first for column order. Cell values are inline in each row, keyed by column label. Missing cells are rendered empty. Column label must not be `"label"` (reserved). Use TOML quoted keys (`"My Column" = "val"`) if a column name contains spaces.
+> **Limits**: 1–20 rows, 1–16 columns. `cells` lists one text per column, in the order of `[[columns]]`; write `""` for an empty cell. A row with too few or too many cells is an error. `[[columns]]` and `[[rows]]` take `emphasis`.
 
 ---
 
@@ -703,7 +701,7 @@ status = "normal"
 | Timeline dates | ISO 8601: `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` (must be a real calendar date) |
 | Timeline periods | `date` for a milestone, or `start` + `end` for a period (inclusive end) — not both |
 | Venn sets | Only 2 or 3 sets supported |
-| Comparison cells | Column label in each row must match an existing `[[columns]]` label |
+| Comparison cells | Each row has `cells = [...]`, exactly one text per `[[columns]]` entry in that order; `""` for an empty cell |
 | State roles | At most one `role = "initial"`; multiple `"terminal"` allowed. `from`/`to` reference state `id` or `label` |
 
 ## Validating LLM Output

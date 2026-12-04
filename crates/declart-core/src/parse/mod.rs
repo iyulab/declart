@@ -3,8 +3,8 @@ mod raw;
 use crate::date::PartialDate;
 use crate::error::DeclartError;
 use crate::model::{
-    ComparisonCell, ComparisonDiagram, Diagram, Emphasis, FlowDiagram, FlowItem, FlowView,
-    HierarchyDiagram, HierarchyNode, HierarchyView, HubSpokeDiagram, Item, LinkDirection,
+    ComparisonColumn, ComparisonDiagram, ComparisonRow, Diagram, Emphasis, FlowDiagram, FlowItem,
+    FlowView, HierarchyDiagram, HierarchyNode, HierarchyView, HubSpokeDiagram, Item, LinkDirection,
     LinkRelation, MatrixDiagram, StateDiagram, StateNode, StateRole, StateTransition, Status,
     SystemDiagram, SystemGroup, SystemLink, SystemNode, SystemRole, TierDiagram, TierView,
     TimelineDiagram, TimelineEvent, TimelineWhen, TransitionKind, VennDiagram, VennIntersection,
@@ -26,7 +26,7 @@ pub fn parse(input: &str) -> Result<Diagram, DeclartError> {
         "hub_spoke" => { let raw: raw::RawHubSpokeDiagram = toml::from_str(input)?; validate_hub_spoke(raw) }
         "venn" => { let raw: raw::RawVennDiagram = toml::from_str(input)?; validate_venn(raw) }
         "timeline" => { let raw: raw::RawTimelineDiagram = toml::from_str(input)?; validate_timeline(raw) }
-        "comparison" => { let raw: raw::RawComparisonDiagram = toml::from_str(input)?; validate_comparison(raw) }
+        "comparison" => { let raw: raw::RawComparisonDiagram = toml::from_str(input).map_err(|e| keyed_cells(toml::from_str(input).ok(), e))?; validate_comparison(raw) }
         "state" => { let raw: raw::RawStateDiagram = toml::from_str(input)?; validate_state(raw) }
         "system" => { let raw: raw::RawSystemDiagram = toml::from_str(input)?; validate_system(raw) }
         other => Err(DeclartError::UnknownKind(other.to_string())),
@@ -125,8 +125,8 @@ pub(crate) const VENN_MAX_SETS: usize = 3;
 pub(crate) const TIMELINE_MIN_EVENTS: usize = 2;
 pub(crate) const HUB_SPOKE_MIN_SPOKES: usize = 2;
 pub(crate) const STATE_MIN_STATES: usize = 2;
-pub(crate) const COMPARISON_MAX_ROWS: usize = 10;
-pub(crate) const COMPARISON_MAX_COLUMNS: usize = 8;
+pub(crate) const COMPARISON_MAX_ROWS: usize = 20;
+pub(crate) const COMPARISON_MAX_COLUMNS: usize = 16;
 
 /// The views a kind accepts, in declaration order. Empty for a kind without a `view` field; `None`
 /// for a kind that does not exist.
@@ -181,7 +181,7 @@ pub fn parse_json(input: &str) -> Result<Diagram, DeclartError> {
         "hub_spoke" => { let raw: raw::RawHubSpokeDiagram = serde_json::from_str(input)?; validate_hub_spoke(raw) }
         "venn" => { let raw: raw::RawVennDiagram = serde_json::from_str(input)?; validate_venn(raw) }
         "timeline" => { let raw: raw::RawTimelineDiagram = serde_json::from_str(input)?; validate_timeline(raw) }
-        "comparison" => { let raw: raw::RawComparisonDiagram = serde_json::from_str(input)?; validate_comparison(raw) }
+        "comparison" => { let raw: raw::RawComparisonDiagram = serde_json::from_str(input).map_err(|e| keyed_cells(serde_json::from_str(input).ok(), e))?; validate_comparison(raw) }
         "state" => { let raw: raw::RawStateDiagram = serde_json::from_str(input)?; validate_state(raw) }
         "system" => { let raw: raw::RawSystemDiagram = serde_json::from_str(input)?; validate_system(raw) }
         other => Err(DeclartError::UnknownKind(other.to_string())),
@@ -760,6 +760,29 @@ fn validate_hub_spoke(raw: raw::RawHubSpokeDiagram) -> Result<Diagram, DeclartEr
     }))
 }
 
+/// The error for a comparison that does not read: how to change it when its rows name their cells by
+/// column (the shape before `cells`), the parser's own message otherwise.
+fn keyed_cells<E: Into<DeclartError>>(old: Option<raw::KeyedComparison>, error: E) -> DeclartError {
+    let found = old.and_then(|d| {
+        let labels: Vec<String> = d.columns.into_iter().map(|c| c.label).collect();
+        let key = d.rows.iter().flat_map(|r| r.keys()).find(|k| {
+            labels.contains(k) && !matches!(k.as_str(), "label" | "emphasis" | "cells")
+        })?;
+        Some((key.clone(), labels))
+    });
+    match found {
+        Some((key, labels)) => DeclartError::InvalidValue {
+            field: "rows".to_string(),
+            value: key,
+            hint: format!(
+                "A row lists its cells in the order of the columns, not by column name — write `cells = [...]` with one text for each of: {} (\"\" for an empty cell)",
+                labels.join(", ")
+            ),
+        },
+        None => error.into(),
+    }
+}
+
 fn validate_comparison(raw: raw::RawComparisonDiagram) -> Result<Diagram, DeclartError> {
     debug_assert_eq!(raw.kind, "comparison");
     if raw.rows.is_empty() {
@@ -795,57 +818,46 @@ fn validate_comparison(raw: raw::RawComparisonDiagram) -> Result<Diagram, Declar
         });
     }
 
-    for col in &raw.columns {
-        if col.label == "label" {
-            return Err(DeclartError::InvalidValue {
-                field: "column label".to_string(),
-                value: "label".to_string(),
-                hint:
-                    "'label' is reserved for the row identifier and cannot be used as a column name"
-                        .to_string(),
-            });
-        }
-    }
-
-    let col_labels: Vec<&str> = raw.columns.iter().map(|c| c.label.as_str()).collect();
-    let col_set: std::collections::HashSet<&str> = col_labels.iter().copied().collect();
-
-    // Validate that no row uses a cell key that isn't a declared column.
-    for row in &raw.rows {
-        for key in row.cells.keys() {
-            if !col_set.contains(key.as_str()) {
+    let columns = raw
+        .columns
+        .into_iter()
+        .map(|c| {
+            Ok(ComparisonColumn {
+                label: c.label,
+                emphasis: parse_emphasis(c.emphasis.as_deref())?,
+            })
+        })
+        .collect::<Result<Vec<_>, DeclartError>>()?;
+    let rows = raw
+        .rows
+        .into_iter()
+        .map(|r| {
+            // A missing cell is not read as an empty one: the cells after it would all be one
+            // column off, and the table would still look right.
+            if r.cells.len() != columns.len() {
+                let labels: Vec<&str> = columns.iter().map(|c| c.label.as_str()).collect();
                 return Err(DeclartError::InvalidValue {
-                    field: "row cell key".to_string(),
-                    value: key.clone(),
-                    hint: format!("'{}' is not a declared column label", key),
+                    field: format!("cells of row `{}`", r.label),
+                    value: format!("{} cells", r.cells.len()),
+                    hint: format!(
+                        "Write one cell for each of the {} columns, in this order: {} (\"\" for an empty cell)",
+                        columns.len(),
+                        labels.join(", ")
+                    ),
                 });
             }
-        }
-    }
-
-    let rows: Vec<String> = raw.rows.iter().map(|r| r.label.clone()).collect();
-    let columns: Vec<String> = raw.columns.into_iter().map(|c| c.label).collect();
-
-    // Build cells from inline row data, in declared column order — the rendered output
-    // must not depend on map iteration order.
-    let mut cells = Vec::new();
-    for row in &raw.rows {
-        for column in &columns {
-            if let Some(value) = row.cells.get(column) {
-                cells.push(ComparisonCell {
-                    row: row.label.clone(),
-                    column: column.clone(),
-                    value: value.clone(),
-                });
-            }
-        }
-    }
+            Ok(ComparisonRow {
+                label: r.label,
+                emphasis: parse_emphasis(r.emphasis.as_deref())?,
+                cells: r.cells,
+            })
+        })
+        .collect::<Result<Vec<_>, DeclartError>>()?;
 
     Ok(Diagram::Comparison(ComparisonDiagram {
         title: raw.title,
-        rows,
         columns,
-        cells,
+        rows,
     }))
 }
 
@@ -2284,113 +2296,80 @@ label = "Performance"
 
 [[columns]]
 label = "Ecosystem"
+emphasis = "primary"
 
 [[rows]]
 label = "React"
-Performance = "★★★★"
-Ecosystem = "★★★★★"
+cells = ["★★★★", "★★★★★"]
 
 [[rows]]
 label = "Vue"
-Ecosystem = "★★★"
+cells = ["", "★★★"]
 "#;
 
-    #[test]
-    fn parse_valid_comparison() {
-        let diagram = parse(VALID_COMPARISON).unwrap();
-        let Diagram::Comparison(d) = diagram else {
-            panic!("expected Comparison")
-        };
-        assert_eq!(d.rows.len(), 2);
-        assert_eq!(d.columns.len(), 2);
-        assert_eq!(d.cells.len(), 3); // React has 2 cells, Vue has 1
+    fn comparison(input: &str) -> crate::model::ComparisonDiagram {
+        match parse_auto(input).unwrap() {
+            Diagram::Comparison(d) => d,
+            _ => panic!("expected Comparison"),
+        }
     }
 
     #[test]
-    fn comparison_cells_follow_declared_column_order() {
-        // Map iteration order once leaked into the rendered output; cells must come out
-        // in row order, then declared column order, on every parse.
-        for _ in 0..16 {
-            let Diagram::Comparison(d) = parse(VALID_COMPARISON).unwrap() else {
-                panic!()
-            };
-            let order: Vec<(&str, &str)> = d
-                .cells
-                .iter()
-                .map(|c| (c.row.as_str(), c.column.as_str()))
-                .collect();
-            assert_eq!(
-                order,
-                vec![
-                    ("React", "Performance"),
-                    ("React", "Ecosystem"),
-                    ("Vue", "Ecosystem")
-                ]
+    fn comparison_rows_hold_their_cells_in_column_order() {
+        let d = comparison(VALID_COMPARISON);
+        assert_eq!(d.columns[1].emphasis, Some(crate::model::Emphasis::Primary));
+        assert_eq!(d.rows[0].cells, ["★★★★", "★★★★★"]);
+        assert_eq!(d.rows[1].cells, ["", "★★★"]);
+        let d = comparison(
+            r#"{"kind":"comparison","columns":[{"label":"label"}],"rows":[{"label":"React","cells":["Fast"]}]}"#,
+        );
+        assert_eq!(d.rows[0].cells, ["Fast"]);
+    }
+
+    #[test]
+    fn comparison_rejects_a_row_with_too_few_or_too_many_cells() {
+        for cells in [r#"["a"]"#, r#"["a", "b", "c"]"#] {
+            let input = VALID_COMPARISON.replace(r#"["", "★★★"]"#, cells);
+            let e = parse(&input).unwrap_err().to_string();
+            assert!(
+                e.contains("`Vue`") && e.contains("Performance, Ecosystem"),
+                "{e}"
             );
         }
     }
 
     #[test]
-    fn parse_comparison_rejects_unknown_column_key() {
-        let input = r#"
-kind = "comparison"
-[[columns]]
-label = "X"
-[[rows]]
-label = "A"
-Y = "val"
-"#;
-        assert!(parse(input).is_err());
-    }
-
-    #[test]
-    fn parse_comparison_rejects_empty_rows() {
-        let input = r#"
-kind = "comparison"
-[[columns]]
-label = "X"
-"#;
-        assert!(parse(input).is_err());
-    }
-
-    #[test]
-    fn parse_comparison_rejects_too_many_columns() {
-        let mut input = "kind = \"comparison\"\n[[rows]]\nlabel = \"A\"\n".to_string();
-        for i in 0..9 {
-            input.push_str(&format!("[[columns]]\nlabel = \"Col{}\"\n", i));
+    fn comparison_rows_that_name_their_cells_are_told_how_to_change() {
+        let toml = "kind = \"comparison\"\n[[columns]]\nlabel = \"Cost\"\n[[columns]]\nlabel = \"Lead time\"\n[[rows]]\nlabel = \"A\"\n\"Lead time\" = \"3 weeks\"\n";
+        let json = r#"{"kind":"comparison","columns":[{"label":"Cost"},{"label":"Lead time"}],"rows":[{"label":"A","Lead time":"3 weeks"}]}"#;
+        for input in [toml, json] {
+            let e = parse_auto(input).unwrap_err().to_string();
+            assert!(
+                e.contains("cells = [...]") && e.contains("Cost, Lead time"),
+                "{e}"
+            );
         }
-        assert!(parse(&input).is_err());
+        // A key that is no column is an ordinary unknown field.
+        let e = parse(&toml.replace("\"Lead time\" = ", "nope = "))
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("unknown field `nope`"), "{e}");
     }
 
     #[test]
-    fn parse_comparison_empty_cells_allowed() {
-        let input = r#"
-kind = "comparison"
-[[columns]]
-label = "Speed"
-[[rows]]
-label = "A"
-"#;
-        let diagram = parse(input).unwrap();
-        let Diagram::Comparison(d) = diagram else {
-            panic!()
+    fn comparison_rejects_no_rows_and_too_many_columns() {
+        assert!(parse("kind = \"comparison\"\n[[columns]]\nlabel = \"X\"\n").is_err());
+        let table = |n: usize| {
+            let columns: String = (0..n)
+                .map(|i| format!("[[columns]]\nlabel = \"C{i}\"\n"))
+                .collect();
+            format!(
+                "kind = \"comparison\"\n{columns}[[rows]]\nlabel = \"A\"\ncells = {:?}\n",
+                vec!["x"; n]
+            )
         };
-        assert_eq!(d.cells.len(), 0);
-    }
-
-    #[test]
-    fn parse_json_valid_comparison() {
-        let input = r#"{
-  "kind": "comparison",
-  "columns": [{"label": "Speed"}],
-  "rows": [{"label": "React", "Speed": "Fast"}, {"label": "Vue"}]
-}"#;
-        let diagram = parse_json(input).unwrap();
-        let Diagram::Comparison(d) = diagram else {
-            panic!()
-        };
-        assert_eq!(d.cells.len(), 1);
-        assert_eq!(d.cells[0].value, "Fast");
+        assert!(parse(&table(super::COMPARISON_MAX_COLUMNS)).is_ok());
+        assert!(parse(&table(super::COMPARISON_MAX_COLUMNS + 1)).is_err());
     }
 
     #[test]

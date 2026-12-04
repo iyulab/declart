@@ -160,32 +160,45 @@ pub struct RawHierarchyNode {
     pub parent: Option<String>,
 }
 
-/// Raw representation for the comparison kind.
-/// Cells are declared inline within each row entry (no separate [[cells]] array).
+/// Raw representation for the comparison kind. A row lists its cells in the order of the columns.
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct RawComparisonDiagram {
     pub kind: String,
     pub title: Option<String>,
     #[serde(default)]
-    pub rows: Vec<RawComparisonRow>,
-    #[serde(default)]
     pub columns: Vec<RawComparisonColumn>,
-}
-
-/// A row entry in the comparison table. `label` identifies the row; all other string
-/// keys are treated as cell values keyed by column label.
-#[derive(Deserialize, Debug)]
-pub struct RawComparisonRow {
-    pub label: String,
-    /// Ordered so validation reports the same unknown key on every run.
-    #[serde(flatten)]
-    pub cells: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub rows: Vec<RawComparisonRow>,
 }
 
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct RawComparisonColumn {
+    pub label: String,
+    pub emphasis: Option<String>,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RawComparisonRow {
+    pub label: String,
+    pub emphasis: Option<String>,
+    pub cells: Vec<String>,
+}
+
+/// The shape rows had before `cells`: one key per column, named by the column's label. Read only to
+/// tell the writer of such a declaration how to change it.
+#[derive(Deserialize, Debug)]
+pub struct KeyedComparison {
+    #[serde(default)]
+    pub columns: Vec<KeyedComparisonColumn>,
+    #[serde(default)]
+    pub rows: Vec<std::collections::BTreeMap<String, serde::de::IgnoredAny>>,
+}
+
+#[derive(Deserialize, Debug)]
+pub struct KeyedComparisonColumn {
     pub label: String,
 }
 
