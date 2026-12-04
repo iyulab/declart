@@ -4,6 +4,7 @@ pub(crate) mod cycle;
 pub(crate) mod fishbone;
 pub(crate) mod flow;
 pub(crate) mod font;
+pub(crate) mod frame;
 pub(crate) mod funnel;
 pub(crate) mod hub_spoke;
 pub(crate) mod matrix;
@@ -125,6 +126,115 @@ fn replace_first_attr(svg: String, prefix: &str, _old_val: f32, new_val: f32) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The box each upright line of text takes, read back from the SVG: (text, x0, y0, x1, y1).
+    fn text_boxes(svg: &str) -> Vec<(String, f32, f32, f32, f32)> {
+        let attr = |tag: &str, name: &str| -> f32 {
+            let start = tag.find(&format!(" {name}=\"")).unwrap() + name.len() + 3;
+            let end = start + tag[start..].find('"').unwrap();
+            tag[start..end].parse().unwrap()
+        };
+        let mut boxes = Vec::new();
+        for text in svg.split("<text ").skip(1) {
+            let text = &text[..text.find("</text>").unwrap()];
+            let (tag, body) = text.split_once('>').unwrap();
+            if tag.contains("rotate(") {
+                continue;
+            }
+            let tag = format!(" {tag}");
+            let (x, mut y, size) = (attr(&tag, "x"), attr(&tag, "y"), attr(&tag, "font-size"));
+            let mut add = |line: &str, y: f32| {
+                let half = font::measure_text(line, size) / 2.0;
+                // The letters themselves, without the line spacing.
+                let up = size * 0.5;
+                boxes.push((line.to_string(), x - half, y - up, x + half, y + up));
+            };
+            if body.starts_with("<tspan") {
+                for span in body.split("<tspan").skip(1) {
+                    let (span_tag, line) = span.split_once('>').unwrap();
+                    y += attr(span_tag, "dy");
+                    add(line.trim_end_matches("</tspan>"), y);
+                }
+            } else {
+                add(body, y);
+            }
+        }
+        boxes
+    }
+
+    fn assert_text_is_clear(name: &str, input: &str) {
+        let diagram = crate::parse(input).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let svg = render(&diagram, &DEFAULT_THEME).unwrap();
+        let (w, h) = (
+            extract_attr(&svg, "width=\"").unwrap(),
+            extract_attr(&svg, "height=\"").unwrap(),
+        );
+        let boxes = text_boxes(&svg);
+        assert!(boxes.len() > 2, "{name}: no text found");
+        for (i, a) in boxes.iter().enumerate() {
+            assert!(
+                a.1 >= 0.0 && a.2 >= 0.0 && a.3 <= w && a.4 <= h,
+                "{name}: {a:?} is outside {w} x {h}"
+            );
+            for b in &boxes[i + 1..] {
+                let apart = a.3 <= b.1 || b.3 <= a.1 || a.4 <= b.2 || b.4 <= a.2;
+                assert!(apart, "{name}: {a:?} and {b:?} overlap");
+            }
+        }
+    }
+
+    #[test]
+    fn fishbone_text_does_not_overlap_or_leave_the_canvas() {
+        for (groups, items) in [(2, 1), (3, 4), (4, 3), (9, 6), (20, 2)] {
+            let mut input = String::from(
+                "kind = \"hierarchy\"\nview = \"fishbone\"\neffect = \"Late delivery\"\n",
+            );
+            for g in 0..groups {
+                input += &format!("[[nodes]]\nlabel = \"Cause group {g}\"\n");
+                for i in 0..items {
+                    input += &format!(
+                        "[[nodes]]\nlabel = \"Contributing factor {g}.{i} 작업 표준 미준수\"\nparent = \"Cause group {g}\"\n"
+                    );
+                }
+            }
+            assert_text_is_clear(&format!("{groups} groups of {items}"), &input);
+        }
+    }
+
+    #[test]
+    fn timeline_text_does_not_overlap_or_leave_the_canvas() {
+        // Milestones in clusters, whose labels are far wider than the distance between them.
+        for gap_days in [1, 5, 12, 40] {
+            let mut input = String::from("kind = \"timeline\"\ntitle = \"Plan\"\n");
+            for i in 0..12 {
+                let day = i * gap_days;
+                let (year, month, day) = (2024 + day / 336, day % 336 / 28 + 1, day % 28 + 1);
+                input += &format!(
+                    "[[events]]\ndate = \"{year}-{month:02}-{day:02}\"\nlabel = \"Milestone {i} approved by the board\"\nstatus = \"warning\"\n"
+                );
+            }
+            input +=
+                "[[events]]\ndate = \"2027-06-01\"\nlabel = \"The last milestone of them all\"\n";
+            input += "[[events]]\nstart = \"2027-05-28\"\nend = \"2027-05-30\"\nlabel = \"Final acceptance audit\"\n";
+            assert_text_is_clear(&format!("{gap_days} days apart"), &input);
+        }
+    }
+
+    #[test]
+    fn radial_pictures_are_drawn_close_around_their_content() {
+        for input in [
+            "kind = \"hub_spoke\"\ncenter = \"Hub\"\nspokes = [{label=\"A\"},{label=\"B\"},{label=\"C\"}]",
+            "kind = \"flow\"\nview = \"cycle\"\nitems = [{label=\"A\"},{label=\"B\"},{label=\"C\"}]",
+            "kind = \"hierarchy\"\nview = \"mind_map\"\nnodes = [{label=\"R\"},{label=\"A\",parent=\"R\"},{label=\"B\",parent=\"R\"},{label=\"C\",parent=\"B\"}]",
+        ] {
+            let svg = render(&crate::parse(input).unwrap(), &DEFAULT_THEME).unwrap();
+            let h = extract_attr(&svg, "height=\"").unwrap();
+            let boxes = text_boxes(&svg);
+            let top = boxes.iter().map(|b| b.2).fold(f32::INFINITY, f32::min);
+            let bottom = boxes.iter().map(|b| b.4).fold(0.0, f32::max);
+            assert!(top < 60.0 && h - bottom < 60.0, "{input}: {top} … {bottom} of {h}");
+        }
+    }
 
     #[test]
     fn apply_width_scales_height_proportionally() {

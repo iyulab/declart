@@ -38,7 +38,7 @@ A hierarchy diagram represents a tree of labeled nodes connected by parent-child
 
 ## Long labels
 
-In the `org_chart` view a node label that does not fit on one line — even shrunk to 85% of the label size — is wrapped onto the lines the node holds, shrinking toward the theme's minimum label size as needed; only a label that still overflows at that size is truncated with `…`. Hangul, CJK and other fullwidth characters are measured one em wide.
+A node label that does not fit on one line — even shrunk to 85% of the label size — is wrapped onto the lines the node holds, shrinking toward the theme's minimum label size as needed; only a label that still overflows at that size is truncated with `…`. Hangul, CJK and other fullwidth characters are measured one em wide.
 
 ## Example — org_chart view (auto-selected)
 
@@ -144,23 +144,23 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 |------|-------------|----------------------------|---------------------------|
 | `nodes[].label (no parent)` | a root, 2 children | 7 / 20 | 14 / 38 |
 | `nodes[].label (parent set)` | a root, 2 children | 7 / 20 | 14 / 38 |
-| `title` | a root, 2 children | 40 / 52 | 77 / 100 |
+| `title` | a root, 2 children | 50 / 64 | 95 / — |
 
 ### `fishbone`
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `nodes[].label (no parent)` | 2 categories, 2 causes | 9 / 9 | 15 / 15 |
-| `nodes[].label (parent set)` | 2 categories, 2 causes | 7 / 7 | 14 / 14 |
-| `effect` | 2 categories, 2 causes | 10 / 10 | 19 / 19 |
-| `title` | 2 categories, 2 causes | 10 / 10 | 19 / 19 |
+| `nodes[].label (no parent)` | 2 categories, 2 causes | 12 / 27 | 25 / 52 |
+| `nodes[].label (parent set)` | 2 categories, 2 causes | 16 / 24 | 32 / 44 |
+| `effect` | 2 categories, 2 causes | 27 / 36 | 50 / 70 |
+| `title` | 2 categories, 2 causes | 27 / 36 | 50 / 70 |
 
 ### `mind_map`
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `nodes[].label (no parent)` | a root, 2 children | 6 / 6 | 13 / 13 |
-| `nodes[].label (parent set)` | a root, 2 children | 8 / 8 | 16 / 16 |
+| `nodes[].label (no parent)` | a root, 2 children | 12 / 18 | 26 / 38 |
+| `nodes[].label (parent set)` | a root, 2 children | 12 / 24 | 22 / 48 |
 | `title` | a root, 2 children | 50 / 64 | 95 / — |
 
 <!-- limits:end -->

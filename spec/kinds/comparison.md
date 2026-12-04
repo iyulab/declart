@@ -35,7 +35,7 @@ label = <string>          # item being compared (required, unique)
 - **Column header row**: 45px tall, apex color background, bold white/dark text
 - **Data cells**: 50px tall, equal width distributing remaining canvas; alternating even/odd row backgrounds
 - **Grid borders**: 1px lines using apex-background interpolated color
-- **Text**: Noto Sans, 13px; truncated with `…` if wider than available cell width
+- **Text**: the theme's label size; a label wider than its cell wraps, then shrinks, and is cut with `…` only when it still does not fit
 
 ## Example
 
@@ -80,9 +80,9 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `columns[].label` | 2 columns, 2 rows | 21 / 21 | 40 / 40 |
-| `rows[].label` | 2 columns, 2 rows | 12 / 12 | 23 / 23 |
-| `rows[].<column>` | 2 columns, 2 rows | 21 / 21 | 40 / 40 |
+| `columns[].label` | 2 columns, 2 rows | 38 / 81 | 74 / — |
+| `rows[].label` | 2 columns, 2 rows | 22 / 48 | 43 / 92 |
+| `rows[].<column>` | 2 columns, 2 rows | 38 / 81 | 74 / — |
 | `title` | 2 columns, 2 rows | 86 / 110 | — / — |
 
 <!-- limits:end -->

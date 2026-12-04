@@ -24,7 +24,11 @@ pub(crate) fn render(d: &FlowDiagram, theme: &Theme) -> String {
     let num_actors = actors.len();
     let num_steps = d.items.len();
 
-    let title_area = if d.title.is_some() { TITLE_AREA } else { 0.0 };
+    let title_area = if d.title.is_some() {
+        TITLE_AREA
+    } else {
+        PADDING
+    };
     let canvas_width = (PADDING + num_actors as f32 * LANE_WIDTH + PADDING).max(400.0);
     let canvas_height =
         title_area + HEADER_HEIGHT + num_steps as f32 * (STEP_HEIGHT + STEP_V_GAP) + PADDING;

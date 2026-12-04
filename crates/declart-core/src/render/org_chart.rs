@@ -1,4 +1,5 @@
 use crate::model::OrgChartDiagram;
+use crate::render::frame::{Bounds, Frame};
 use crate::render::{font, svg::SvgBuilder, theme::Theme};
 
 const NODE_W: f32 = 120.0;
@@ -7,8 +8,6 @@ const NODE_H: f32 = 40.0;
 const LABEL_INSET: f32 = 6.0;
 const H_GAP: f32 = 20.0;
 const V_GAP: f32 = 60.0;
-const PADDING: f32 = 20.0;
-const TITLE_AREA: f32 = 50.0;
 const CONNECTOR_COLOR: &str = "#888888";
 
 pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
@@ -32,7 +31,7 @@ pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
     // Assign X positions using a recursive subtree width calculation.
     let mut x_positions = vec![0.0_f32; nodes.len()];
     let mut y_positions = vec![0.0_f32; nodes.len()];
-    let mut next_x = PADDING;
+    let mut next_x = 0.0;
 
     assign_positions(
         root_idx,
@@ -44,20 +43,18 @@ pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
         &mut next_x,
     );
 
-    let max_x = x_positions.iter().cloned().fold(0.0_f32, f32::max) + NODE_W + PADDING;
-    let max_y = y_positions.iter().cloned().fold(0.0_f32, f32::max);
-    let title_height = if diagram.title.is_some() {
-        TITLE_AREA
-    } else {
-        PADDING
-    };
-    let canvas_w = max_x.max(400.0);
-    let canvas_h = title_height + max_y + NODE_H + PADDING;
+    let mut content = Bounds::empty();
+    for (&x, &y) in x_positions.iter().zip(&y_positions) {
+        content.add(x, y, x + NODE_W, y + NODE_H);
+    }
+    let frame = Frame::around(content, diagram.title.as_deref(), theme);
+    x_positions.iter_mut().for_each(|x| *x += frame.dx);
+    y_positions.iter_mut().for_each(|y| *y += frame.dy);
 
-    let mut builder = SvgBuilder::new(canvas_w, canvas_h);
+    let mut builder = SvgBuilder::new(frame.width, frame.height);
 
     if let Some(title) = &diagram.title {
-        builder.title(canvas_w / 2.0, title_height / 2.0, title, theme);
+        builder.title(frame.width / 2.0, Frame::TITLE_Y, title, theme);
     }
 
     // Draw connectors first (below nodes).
@@ -65,9 +62,9 @@ pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
         if let Some(parent_label) = &node.parent {
             if let Some(parent_idx) = nodes.iter().position(|n| &n.label == parent_label) {
                 let px = x_positions[parent_idx] + NODE_W / 2.0;
-                let py = title_height + y_positions[parent_idx] + NODE_H;
+                let py = y_positions[parent_idx] + NODE_H;
                 let cx = x_positions[i] + NODE_W / 2.0;
-                let cy = title_height + y_positions[i];
+                let cy = y_positions[i];
                 let mid_y = py + (cy - py) / 2.0;
                 // Elbow connector: down → horizontal → down
                 builder.line(px, py, px, mid_y, CONNECTOR_COLOR, 1.5);
@@ -80,7 +77,7 @@ pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
     // Draw nodes.
     for (i, node) in nodes.iter().enumerate() {
         let x = x_positions[i];
-        let y = title_height + y_positions[i];
+        let y = y_positions[i];
         let is_root = node.parent.is_none();
         let fill = if is_root {
             theme.layers.apex.to_hex()

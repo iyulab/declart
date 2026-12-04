@@ -7,18 +7,20 @@ const CANVAS_WIDTH_MIN: f32 = 800.0;
 const MIN_EVENT_SPACING: f32 = 55.0; // minimum average pixels per event
 const TITLE_AREA: f32 = 50.0;
 const PADDING_H: f32 = 60.0; // horizontal padding for first/last event
-const AXIS_Y_OFFSET: f32 = 140.0; // distance from top (below title) to axis
+const AXIS_TOP_MIN: f32 = 30.0; // distance from the title to the axis when the labels need less
 const TICK_HEIGHT: f32 = 10.0;
-const LABEL_OFFSET: f32 = 16.0; // distance from tick to label baseline
-const DATE_OFFSET: f32 = 16.0; // distance from tick to date label (below axis)
+const LABEL_GAP: f32 = 6.0; // clearance between a tick, a date row or a label row and the next one
+const LABEL_W: f32 = 120.0; // widest line of a milestone's label
+const LABEL_CLEARANCE: f32 = 10.0; // horizontal clearance between two labels or dates in a row
 const DOT_RADIUS: f32 = 5.0;
 const AXIS_LINE_W: f32 = 2.0;
-const DATE_FONT_SIZE: f32 = 10.0;
+const DATE_FONT_SIZE: f32 = 12.0;
+const DATE_ROW_H: f32 = DATE_FONT_SIZE * font::LINE_HEIGHT;
 
 // Period band: bars stacked in lanes below the milestone labels.
-const BAND_TOP_OFFSET: f32 = 64.0; // distance from axis to the first lane
+const BAND_TOP_GAP: f32 = 20.0; // distance from the milestones below the axis to the first lane
 const BAR_HEIGHT: f32 = 22.0;
-const LANE_HEIGHT: f32 = 44.0; // bar + its date range + gap
+const LANE_HEIGHT: f32 = 46.0; // bar + its date range + gap
 const BAND_BOTTOM_PAD: f32 = 16.0;
 const MIN_BAR_WIDTH: f32 = 6.0;
 const BAR_TEXT_PAD: f32 = 6.0; // horizontal inset of a label inside its bar
@@ -31,6 +33,8 @@ const PRIMARY_DOT_SCALE: f32 = 1.6; // a primary milestone's dot, relative to th
 struct Bar<'a> {
     x0: f32,
     x1: f32,
+    /// Right edge of what is drawn for it, its date range and outside label included.
+    right: f32,
     label: &'a str,
     dates: String,
     lane: usize,
@@ -44,7 +48,6 @@ pub fn render(diagram: &TimelineDiagram, theme: &Theme) -> String {
     } else {
         20.0
     };
-    let axis_y = title_h + AXIS_Y_OFFSET;
 
     // Expand canvas width when there are many events to reduce label collision
     let n = diagram.events.len();
@@ -74,16 +77,33 @@ pub fn render(diagram: &TimelineDiagram, theme: &Theme) -> String {
         }
     };
 
+    let points: Vec<(&str, &crate::model::TimelineEvent)> = diagram
+        .events
+        .iter()
+        .filter_map(|e| match &e.when {
+            TimelineWhen::Point(date) => Some((date.as_str(), e)),
+            TimelineWhen::Span { .. } => None,
+        })
+        .collect();
+    let xs: Vec<f32> = points.iter().map(|(d, _)| x_for(start_day(d))).collect();
+    let (labels, rows) = layout_labels(&points, &xs, theme);
+    let axis_y = title_h + (TICK_HEIGHT + rows.above()).max(AXIS_TOP_MIN);
+
     let bars = layout_bars(diagram, theme, &x_for);
     let lanes = bars.iter().map(|b| b.lane + 1).max().unwrap_or(0);
-    let band_top = axis_y + BAND_TOP_OFFSET;
-    // Canvas height: title + space above axis + axis + space below axis (labels + dates),
-    // extended by the period lanes when there are any.
+    let below = axis_y + TICK_HEIGHT + rows.below();
+    let band_top = below + BAND_TOP_GAP;
     let canvas_h = if lanes == 0 {
-        title_h + AXIS_Y_OFFSET + DATE_OFFSET + 30.0 + 40.0
+        below + BAND_BOTTOM_PAD
     } else {
         band_top + lanes as f32 * LANE_HEIGHT + BAND_BOTTOM_PAD
     };
+    // A label at the end of the axis may reach past the padding kept for it.
+    let canvas_w = labels
+        .iter()
+        .map(|l| l.x1)
+        .chain(bars.iter().map(|b| b.right))
+        .fold(canvas_w, |w, right| w.max(right + LABEL_CLEARANCE));
 
     let mut builder = SvgBuilder::new(canvas_w, canvas_h);
 
@@ -104,21 +124,21 @@ pub fn render(diagram: &TimelineDiagram, theme: &Theme) -> String {
     // Period guides go first so milestones, labels, and bars all sit on top of them.
     draw_guides(&mut builder, &bars, theme, axis_y, band_top);
 
-    let points: Vec<(&str, &crate::model::TimelineEvent)> = diagram
-        .events
-        .iter()
-        .filter_map(|e| match &e.when {
-            TimelineWhen::Point(date) => Some((date.as_str(), e)),
-            TimelineWhen::Span { .. } => None,
-        })
-        .collect();
-    let n_points = points.len();
+    // Leaders go first: a label set over one stays readable.
+    for (label, &ex) in labels.iter().zip(&xs) {
+        if label.row > 0 {
+            builder.line(
+                ex,
+                axis_y - TICK_HEIGHT,
+                ex,
+                axis_y - TICK_HEIGHT - rows.bottom(label.row) + LABEL_GAP / 2.0,
+                &theme.layers.base.to_hex(),
+                1.0,
+            );
+        }
+    }
 
-    for (i, (date, event)) in points.iter().enumerate() {
-        let label = event.label.as_str();
-        let ex = x_for(start_day(date));
-        let above = i % 2 == 0; // alternate above/below
-
+    for (((date, event), label), &ex) in points.iter().zip(&labels).zip(&xs) {
         // Tick mark
         builder.line(
             ex,
@@ -140,49 +160,32 @@ pub fn render(diagram: &TimelineDiagram, theme: &Theme) -> String {
         };
         builder.circle(ex, axis_y, dot_r, &dot_color.to_hex(), 1.0);
 
-        // Event label (above or below axis)
-        let label_y = if above {
-            axis_y - TICK_HEIGHT - LABEL_OFFSET
+        // A label above the axis stands on its row, one below hangs from it.
+        let label_y = if label.above {
+            axis_y - TICK_HEIGHT - rows.bottom(label.row) - label.height / 2.0
         } else {
-            axis_y + TICK_HEIGHT + LABEL_OFFSET + DATE_FONT_SIZE
+            axis_y + TICK_HEIGHT + rows.dates() + LABEL_GAP + label.height / 2.0
         };
-
-        // available width scales with milestone spacing to reduce horizontal label collision.
-        // Half the average inter-milestone gap, capped to [40, 100] px.
-        let avg_spacing = if n_points > 1 {
-            usable_width / (n_points - 1) as f32
-        } else {
-            usable_width
-        };
-        let available = (avg_spacing * 0.45).clamp(40.0, 100.0);
-        let (display_label, fs) = fit_label(label, theme, available);
-        builder.text_weighted(
-            ex,
+        builder.text_lines(
+            label.center,
             label_y,
-            &display_label,
+            &label.lines,
             &theme.title_color.to_hex(),
-            fs,
-            matches!(event.emphasis, Some(Emphasis::Primary)),
+            label.font_size,
+            Some(matches!(event.emphasis, Some(Emphasis::Primary))),
         );
         // Status marker: just right of the label, level with it.
-        let label_w = font::measure_text(&display_label, fs);
         status::draw_marker_at(
             &mut builder,
             &event.status,
-            ex + label_w / 2.0 + STATUS_GAP + STATUS_MARKER_R,
+            label.center + label.width / 2.0 + STATUS_GAP + STATUS_MARKER_R,
             label_y,
             theme,
         );
 
-        // Date label (below axis, smaller)
-        let date_y = if above {
-            axis_y + TICK_HEIGHT + DATE_FONT_SIZE + 4.0
-        } else {
-            axis_y + TICK_HEIGHT + 4.0
-        };
         builder.text(
             ex,
-            date_y,
+            axis_y + TICK_HEIGHT + (label.date_row as f32 + 0.5) * DATE_ROW_H,
             date,
             &theme.layers.apex.to_hex(),
             DATE_FONT_SIZE,
@@ -192,6 +195,146 @@ pub fn render(diagram: &TimelineDiagram, theme: &Theme) -> String {
     draw_bars(&mut builder, &bars, theme, band_top);
 
     builder.build(theme.backdrop_fill().as_deref())
+}
+
+/// A milestone's label and date, placed so that neither overlaps another's.
+struct PointLabel {
+    lines: Vec<String>,
+    font_size: f32,
+    width: f32,
+    height: f32,
+    center: f32,
+    /// Horizontal extent, the status marker included.
+    x0: f32,
+    x1: f32,
+    /// Where the milestone is on the axis.
+    leader: f32,
+    above: bool,
+    /// Row above the axis, 0 the nearest. A label below the axis is always in row 0.
+    row: usize,
+    /// Row below the axis the date stands in, 0 the nearest.
+    date_row: usize,
+}
+
+/// The heights of the rows milestones take on both sides of the axis.
+struct Rows {
+    above: Vec<f32>,
+    below: f32,
+    dates: usize,
+}
+
+impl Rows {
+    /// Distance from the ticks to the bottom of label row `row` above the axis.
+    fn bottom(&self, row: usize) -> f32 {
+        LABEL_GAP + self.above[..row].iter().map(|h| h + LABEL_GAP).sum::<f32>()
+    }
+    fn above(&self) -> f32 {
+        self.bottom(self.above.len())
+    }
+    fn dates(&self) -> f32 {
+        self.dates as f32 * DATE_ROW_H
+    }
+    fn below(&self) -> f32 {
+        let labels = if self.below > 0.0 {
+            LABEL_GAP + self.below
+        } else {
+            0.0
+        };
+        self.dates() + labels
+    }
+}
+
+/// Places the milestones, from left to right. Labels alternate above and below the axis; one that
+/// would run into another takes the other side, then a higher row above the axis, on a leader.
+fn layout_labels(
+    points: &[(&str, &crate::model::TimelineEvent)],
+    xs: &[f32],
+    theme: &Theme,
+) -> (Vec<PointLabel>, Rows) {
+    let mut placed: Vec<PointLabel> = Vec::new();
+    let mut rows = Rows {
+        above: Vec::new(),
+        below: 0.0,
+        dates: 0,
+    };
+    let mut date_ends: Vec<f32> = Vec::new();
+    for (i, ((date, event), &x)) in points.iter().zip(xs).enumerate() {
+        let (lines, font_size) = font::fit_lines(
+            &event.label,
+            theme.typography.label_size,
+            theme.typography.label_size_min,
+            LABEL_W,
+            3.0 * theme.typography.label_size * font::LINE_HEIGHT + 0.1,
+        );
+        let width = lines
+            .iter()
+            .map(|l| font::measure_text(l, font_size))
+            .fold(0.0, f32::max);
+        let height = lines.len() as f32 * font_size * font::LINE_HEIGHT;
+        let room = marker_room(&event.status);
+
+        // Centred on the milestone, or beside its leader when that is what keeps it clear.
+        let centers = [x, x + width / 2.0 + 4.0, x - width / 2.0 - 4.0 - room];
+        let is_free = |above: bool, row: usize, center: f32| {
+            let (x0, x1) = (center - width / 2.0, center + width / 2.0 + room);
+            x0 >= 0.0
+                && placed.iter().filter(|p| p.above == above).all(|p| {
+                    let apart = x1 + LABEL_CLEARANCE <= p.x0 || p.x1 + LABEL_CLEARANCE <= x0;
+                    match p.row.cmp(&row) {
+                        std::cmp::Ordering::Equal => apart,
+                        // Its leader must not run through a lower label, nor another's through it.
+                        std::cmp::Ordering::Less => x < p.x0 - 2.0 || x > p.x1 + 2.0,
+                        std::cmp::Ordering::Greater => {
+                            let leader = p.leader;
+                            leader < x0 - 2.0 || leader > x1 + 2.0
+                        }
+                    }
+                })
+        };
+        let prefer_above = i % 2 == 0;
+        let nearest = [(prefer_above, 0, x), (!prefer_above, 0, x)];
+        let higher = (0..=rows.above.len()).flat_map(|row| centers.map(|c| (true, row, c)));
+        let (above, row, center) = nearest
+            .into_iter()
+            .chain(higher)
+            .find(|&(above, row, center)| is_free(above, row, center))
+            .unwrap_or((true, rows.above.len(), x));
+
+        if above {
+            if row == rows.above.len() {
+                rows.above.push(0.0);
+            }
+            rows.above[row] = rows.above[row].max(height);
+        } else {
+            rows.below = rows.below.max(height);
+        }
+
+        let half_date = font::measure_text(date, DATE_FONT_SIZE) / 2.0;
+        let date_row = date_ends
+            .iter()
+            .position(|end| end + LABEL_CLEARANCE <= x - half_date)
+            .unwrap_or(date_ends.len());
+        if date_row == date_ends.len() {
+            date_ends.push(0.0);
+        }
+        date_ends[date_row] = x + half_date;
+
+        placed.push(PointLabel {
+            lines,
+            font_size,
+            width,
+            height,
+            center,
+            x0: center - width / 2.0,
+            x1: center + width / 2.0 + room,
+            leader: x,
+            above,
+            row,
+            date_row,
+        });
+    }
+    rows.dates = date_ends.len();
+    (placed, rows)
 }
 
 fn parse_date(date: &str) -> PartialDate {
@@ -262,11 +405,9 @@ fn layout_bars<'a>(
             let outside = x1
                 + BAR_TEXT_PAD
                 + marker_room(&event.status)
-                + font::measure_text(&event.label, theme.typography.label_size_min);
+                + font::measure_text(&event.label, theme.typography.label_size);
             right = f32::max(right, outside);
         }
-        right += LANE_GAP / 2.0;
-
         let lane = match lane_ends.iter().position(|&lane_end| lane_end <= left) {
             Some(lane) => lane,
             None => {
@@ -274,10 +415,11 @@ fn layout_bars<'a>(
                 lane_ends.len() - 1
             }
         };
-        lane_ends[lane] = right;
+        lane_ends[lane] = right + LANE_GAP / 2.0;
         bars.push(Bar {
             x0,
             x1,
+            right,
             label: &event.label,
             dates,
             lane,
@@ -349,7 +491,7 @@ fn draw_bars(builder: &mut SvgBuilder, bars: &[Bar], theme: &Theme, band_top: f3
                 theme,
             );
         } else {
-            let fs = theme.typography.label_size_min;
+            let fs = theme.typography.label_size;
             let lw = font::measure_text(bar.label, fs);
             status::draw_marker_at(
                 builder,
@@ -451,29 +593,11 @@ mod tests {
     }
 
     #[test]
-    fn dense_timeline_truncates_long_labels() {
-        // 15 events: canvas_w = max(800, 15*55+120) = 945. avg_spacing = (945-120)/14 ≈ 58.9.
-        // available = (58.9 * 0.45).clamp(40, 100) ≈ 26.5 → clamped to 40.0.
-        // A 40-char label must be truncated.
-        let events: Vec<TimelineEvent> = (0..15)
-            .map(|i| {
-                point(
-                    &format!("2024-{:02}-01", (i % 12) + 1),
-                    "A Very Long Event Label That Should Be Truncated",
-                )
-            })
-            .collect();
-        let d = TimelineDiagram {
-            title: None,
-            events,
-        };
-        let svg = render(&d, &DEFAULT_THEME);
-        assert!(svg.starts_with("<svg"));
-        // Full label should not appear; truncated version (with ellipsis) should
-        assert!(
-            !svg.contains("A Very Long Event Label That Should Be Truncated"),
-            "long label should be truncated in dense timeline"
-        );
+    fn a_milestone_label_wraps_instead_of_being_cut_when_there_is_room() {
+        let label = "Budget approved by the board";
+        let svg = render(&two_points(point("2024-01-01", label)), &DEFAULT_THEME);
+        assert!(!svg.contains('…'));
+        assert!(svg.contains("<tspan"));
     }
 
     #[test]

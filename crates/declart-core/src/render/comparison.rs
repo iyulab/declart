@@ -8,8 +8,7 @@ const COL_HEADER_H: f32 = 45.0;
 const ROW_H: f32 = 50.0;
 const ROW_HEADER_W: f32 = 180.0;
 const BOTTOM_PAD: f32 = 20.0;
-const CELL_FONT: f32 = 13.0;
-const HEADER_FONT: f32 = 13.0;
+const CELL_INSET: f32 = 2.0; // space kept above and below the lines of a label
 const BORDER_W: f32 = 1.0;
 
 pub fn render(diagram: &ComparisonDiagram, theme: &Theme) -> String {
@@ -39,6 +38,16 @@ pub fn render(diagram: &ComparisonDiagram, theme: &Theme) -> String {
         builder.title(CANVAS_W / 2.0, TITLE_H / 2.0, title, theme);
     }
 
+    let fit = |label: &str, width: f32, height: f32| {
+        font::fit_lines(
+            label,
+            theme.typography.label_size,
+            theme.typography.label_size_min,
+            width,
+            height - 2.0 * CELL_INSET,
+        )
+    };
+
     let header_bg = theme.layers.apex;
     let header_fg = theme.text_on(&header_bg);
 
@@ -65,14 +74,14 @@ pub fn render(diagram: &ComparisonDiagram, theme: &Theme) -> String {
             "none",
             0.0,
         );
-        let label = font::truncate_text(col_label, HEADER_FONT, cell_w - 12.0);
-        builder.text_weighted(
+        let (lines, size) = fit(col_label, cell_w - 12.0, COL_HEADER_H);
+        builder.text_lines(
             cx + cell_w / 2.0,
             table_top + COL_HEADER_H / 2.0,
-            &label,
+            &lines,
             &header_fg.to_hex(),
-            HEADER_FONT,
-            true,
+            size,
+            Some(true),
         );
     }
 
@@ -88,14 +97,14 @@ pub fn render(diagram: &ComparisonDiagram, theme: &Theme) -> String {
             "none",
             0.0,
         );
-        let label = font::truncate_text(row_label, HEADER_FONT, ROW_HEADER_W - 16.0);
-        builder.text_weighted(
+        let (lines, size) = fit(row_label, ROW_HEADER_W - 16.0, ROW_H);
+        builder.text_lines(
             table_left + ROW_HEADER_W / 2.0,
             ry + ROW_H / 2.0,
-            &label,
+            &lines,
             &row_hdr_fg.to_hex(),
-            HEADER_FONT,
-            false,
+            size,
+            Some(false),
         );
 
         // Data cells (background only)
@@ -114,13 +123,14 @@ pub fn render(diagram: &ComparisonDiagram, theme: &Theme) -> String {
             let ry = table_top + COL_HEADER_H + ri as f32 * ROW_H;
             let cell_bg = if ri % 2 == 0 { even_bg } else { odd_bg };
             let text_fg = theme.text_on(&cell_bg);
-            let label = font::truncate_text(&cell.value, CELL_FONT, cell_w - 12.0);
-            builder.text(
+            let (lines, size) = fit(&cell.value, cell_w - 12.0, ROW_H);
+            builder.text_lines(
                 cx + cell_w / 2.0,
                 ry + ROW_H / 2.0,
-                &label,
+                &lines,
                 &text_fg.to_hex(),
-                CELL_FONT,
+                size,
+                None,
             );
         }
     }

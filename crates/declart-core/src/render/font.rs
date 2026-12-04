@@ -117,7 +117,8 @@ pub const LINE_HEIGHT: f32 = 1.2;
 /// Most lines a label is set on before it is truncated.
 const MAX_LINES: usize = 3;
 
-/// Smallest fraction of the label size a label is shrunk to stay on one line before it wraps.
+/// Smallest fraction of the label size a label is shrunk to stay on one line before it wraps, and
+/// to keep its longest word in one piece before that is split.
 const ONE_LINE_SHRINK: f32 = 0.85;
 
 /// Size step tried between `font_size` and `min_size`.
@@ -125,7 +126,8 @@ const SIZE_STEP: f32 = 0.5;
 
 /// Fits `text` into a `max_width` × `max_height` box: one line at `font_size` when it fits,
 /// or one line shrunk in proportion when that keeps at least 85% of `font_size`;
-/// otherwise wrapped onto as many lines as the box holds (at most three), shrinking toward
+/// otherwise wrapped onto as many lines as the box holds (at most three) — set that little
+/// smaller too when it keeps a word from being split between two lines — shrinking toward
 /// `min_size` only when wrapping alone is not enough. At `min_size` the last line that fits
 /// is truncated with "…". Returns the lines and the size they are set at.
 pub fn fit_lines(
@@ -189,7 +191,15 @@ fn fit(
     if one_line_size >= (font_size * ONE_LINE_SHRINK).max(min_size) {
         return (vec![text.to_string()], one_line_size, FitOutcome::Shrunk);
     }
+    let widest_word = break_tokens(text)
+        .iter()
+        .map(|word| measure_text(word.trim_end(), font_size))
+        .fold(0.0, f32::max);
+    let whole_word_size = 0.999 * font_size * max_width / widest_word;
     let mut size = font_size;
+    if widest_word > max_width && whole_word_size >= (font_size * ONE_LINE_SHRINK).max(min_size) {
+        size = whole_word_size;
+    }
     loop {
         let room = lines_that_fit(size, max_height);
         let lines = wrap(text, size, max_width);
@@ -290,6 +300,18 @@ fn break_tokens(text: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_word_slightly_too_wide_is_set_smaller_instead_of_split() {
+        let width = measure_text("Manufacturing", 14.0) * 0.95;
+        let (lines, size) = fit_lines("Manufacturing execution", 14.0, 10.0, width, 40.0);
+        assert_eq!(lines, ["Manufacturing", "execution"]);
+        assert!((14.0 * 0.85..14.0).contains(&size), "set at {size}");
+        // NEGATIVE: a word far too wide is still split rather than set tiny.
+        let (lines, size) = fit_lines("Manufacturing", 14.0, 10.0, width * 0.6, 60.0);
+        assert_eq!(lines.len(), 2);
+        assert_eq!(size, 14.0);
+    }
 
     #[test]
     fn fit_lines_keeps_a_fitting_label_on_one_line() {

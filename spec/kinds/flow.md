@@ -34,7 +34,7 @@ When `view` is omitted, the engine uses `process`.
 
 ## Long labels
 
-In the `process` and `swimlane` views a label that does not fit on one line — even shrunk to 85% of the label size — is wrapped onto as many lines as the box holds (at most three) — at spaces, and between characters for Chinese and Japanese text without spaces. The label shrinks toward the theme's minimum label size only when wrapping alone is not enough, and only a label that still overflows at that size is truncated with `…` on its last line. Hangul, CJK and other fullwidth characters are measured one em wide.
+In the `process`, `cycle` and `swimlane` views a label that does not fit on one line — even shrunk to 85% of the label size — is wrapped onto as many lines as the box holds (at most three) — at spaces, and between characters for Chinese and Japanese text without spaces. The label shrinks toward the theme's minimum label size only when wrapping alone is not enough, and only a label that still overflows at that size is truncated with `…` on its last line. Hangul, CJK and other fullwidth characters are measured one em wide.
 
 ## Swimlane item fields
 
@@ -139,8 +139,8 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `items[].label` | 3 items | 9 / 9 | 15 / 15 |
-| `title` | 3 items | 46 / 58 | 87 / 111 |
+| `items[].label` | 3 items | 12 / 27 | 25 / 52 |
+| `title` | 3 items | 50 / 64 | 95 / — |
 
 ### `funnel`
 

@@ -1,13 +1,16 @@
 use crate::model::OrgChartDiagram;
+use crate::render::frame::{Bounds, Frame};
 use crate::render::{font, svg::SvgBuilder, theme::Theme};
 use std::f32::consts::PI;
 
 const ROOT_R: f32 = 42.0;
 const NODE_W: f32 = 100.0;
-const NODE_H: f32 = 34.0;
+const NODE_H: f32 = 40.0;
 const RING_GAP: f32 = 120.0;
-const PADDING: f32 = 28.0;
-const TITLE_AREA: f32 = 50.0;
+const LABEL_INSET: f32 = 0.5; // space kept above and below the lines of a label
+/// The box the root label is set in: a 4:3 rectangle inscribed in the circle.
+const ROOT_LABEL_W: f32 = ROOT_R * 1.6;
+const ROOT_LABEL_H: f32 = ROOT_R * 1.2;
 
 pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
     let nodes = &diagram.nodes;
@@ -24,20 +27,6 @@ pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
     }
 
     let root_idx = nodes.iter().position(|n| n.parent.is_none()).unwrap_or(0);
-    let max_depth = compute_max_depth(root_idx, &children, nodes);
-    let canvas_r = ROOT_R + RING_GAP * max_depth.max(1) as f32 + NODE_W / 2.0 + PADDING;
-    let canvas_size = (2.0 * canvas_r).max(400.0);
-
-    let title_h = if diagram.title.is_some() {
-        TITLE_AREA
-    } else {
-        PADDING
-    };
-    let cx = canvas_size / 2.0;
-    let cy = title_h + canvas_size / 2.0;
-    let canvas_w = canvas_size;
-    let canvas_h = canvas_size + title_h;
-
     let mut positions = vec![(0.0f32, 0.0f32); nodes.len()];
     let mut depths = vec![0u32; nodes.len()];
     assign_positions(
@@ -47,16 +36,31 @@ pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
         3.0 * PI / 2.0,
         &children,
         nodes,
-        cx,
-        cy,
+        0.0,
+        0.0,
         &mut positions,
         &mut depths,
     );
 
-    let mut builder = SvgBuilder::new(canvas_w, canvas_h);
+    let mut content = Bounds::empty();
+    for (&position, &depth) in positions.iter().zip(&depths) {
+        let (w, h) = if depth == 0 {
+            (2.0 * ROOT_R, 2.0 * ROOT_R)
+        } else {
+            node_size(depth)
+        };
+        content.add_centered(position, w, h);
+    }
+    let frame = Frame::around(content, diagram.title.as_deref(), theme);
+    for (x, y) in &mut positions {
+        *x += frame.dx;
+        *y += frame.dy;
+    }
+
+    let mut builder = SvgBuilder::new(frame.width, frame.height);
 
     if let Some(title) = &diagram.title {
-        builder.title(cx, TITLE_AREA / 2.0, title, theme);
+        builder.title(frame.width / 2.0, Frame::TITLE_Y, title, theme);
     }
 
     // Connectors (drawn before nodes)
@@ -119,22 +123,14 @@ pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
             0.0,
         );
 
-        let available = nw * 0.88;
-        let mut fs = if bold {
-            theme.typography.label_size
-        } else {
-            (theme.typography.label_size - 1.0).max(theme.typography.label_size_min)
-        };
-        if font::measure_text(&node.label, fs) > available {
-            fs = (fs * available / font::measure_text(&node.label, fs))
-                .max(theme.typography.label_size_min);
-        }
-        let display = if font::measure_text(&node.label, fs) > available {
-            font::truncate_text(&node.label, fs, available)
-        } else {
-            node.label.clone()
-        };
-        builder.text_weighted(nx, ny, &display, &text_color.to_hex(), fs, bold);
+        let (lines, fs) = font::fit_lines(
+            &node.label,
+            theme.typography.label_size,
+            theme.typography.label_size_min,
+            nw * 0.85,
+            nh - 2.0 * LABEL_INSET,
+        );
+        builder.text_lines(nx, ny, &lines, &text_color.to_hex(), fs, Some(bold));
     }
 
     // Root node drawn last (on top)
@@ -150,18 +146,14 @@ pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
         &theme.background.to_hex(),
         3.0,
     );
-    let available = ROOT_R * 1.6;
-    let mut fs = theme.typography.label_size;
-    if font::measure_text(&root.label, fs) > available {
-        fs = (fs * available / font::measure_text(&root.label, fs))
-            .max(theme.typography.label_size_min);
-    }
-    let display = if font::measure_text(&root.label, fs) > available {
-        font::truncate_text(&root.label, fs, available)
-    } else {
-        root.label.clone()
-    };
-    builder.text_weighted(rx, ry, &display, &text_color.to_hex(), fs, true);
+    let (lines, fs) = font::fit_lines(
+        &root.label,
+        theme.typography.label_size,
+        theme.typography.label_size_min,
+        ROOT_LABEL_W,
+        ROOT_LABEL_H,
+    );
+    builder.text_lines(rx, ry, &lines, &text_color.to_hex(), fs, Some(true));
 
     builder.build(theme.backdrop_fill().as_deref())
 }
@@ -170,7 +162,7 @@ fn node_size(depth: u32) -> (f32, f32) {
     if depth == 1 {
         (NODE_W, NODE_H)
     } else {
-        (NODE_W * 0.88, NODE_H * 0.88)
+        (NODE_W * 0.88, NODE_H)
     }
 }
 
@@ -198,25 +190,6 @@ fn count_leaves(
         None => 1,
         Some(v) if v.is_empty() => 1,
         Some(v) => v.iter().map(|&c| count_leaves(c, children, nodes)).sum(),
-    }
-}
-
-fn compute_max_depth(
-    idx: usize,
-    children: &std::collections::HashMap<&str, Vec<usize>>,
-    nodes: &[crate::model::OrgChartNode],
-) -> u32 {
-    let label = nodes[idx].label.as_str();
-    match children.get(label) {
-        None => 0,
-        Some(v) if v.is_empty() => 0,
-        Some(v) => {
-            1 + v
-                .iter()
-                .map(|&c| compute_max_depth(c, children, nodes))
-                .max()
-                .unwrap_or(0)
-        }
     }
 }
 

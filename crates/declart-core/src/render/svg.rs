@@ -1,5 +1,5 @@
 /// Room kept between a title and each side of the canvas.
-const TITLE_INSET: f32 = 12.0;
+pub(crate) const TITLE_INSET: f32 = 12.0;
 /// Most height a title takes — two lines at the default size, inside every kind's title band.
 const TITLE_MAX_HEIGHT: f32 = 46.0;
 

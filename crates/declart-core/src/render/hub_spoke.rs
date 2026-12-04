@@ -1,14 +1,14 @@
 use std::f32::consts::PI;
 
 use crate::model::{Emphasis, HubSpokeDiagram};
+use crate::render::frame::{Bounds, Frame};
 use crate::render::{font, status, svg::SvgBuilder, theme::Theme};
 
 const HUB_W: f32 = 140.0;
 const HUB_H: f32 = 55.0;
 const SPOKE_W: f32 = 110.0;
 const SPOKE_H: f32 = 44.0;
-const PADDING: f32 = 30.0;
-const TITLE_AREA: f32 = 50.0;
+const LABEL_INSET: f32 = 2.0; // space kept above and below the lines of a label
 const LINE_W: f32 = 2.0;
 
 /// Returns the scalar t such that (cx + ux*t, cy + uy*t) lies exactly on the
@@ -39,29 +39,27 @@ pub fn render(diagram: &HubSpokeDiagram, theme: &Theme) -> String {
         180.0
     };
 
-    let diagram_size = 2.0 * (radius + spoke_half_diag + PADDING);
-    let title_h = if diagram.title.is_some() {
-        TITLE_AREA
-    } else {
-        PADDING
-    };
-    let canvas_w = diagram_size;
-    let canvas_h = diagram_size + title_h;
-    let cx = canvas_w / 2.0;
-    let cy = title_h + diagram_size / 2.0;
-
-    let mut builder = SvgBuilder::new(canvas_w, canvas_h);
-
-    if let Some(title) = &diagram.title {
-        builder.title(canvas_w / 2.0, TITLE_AREA / 2.0, title, theme);
-    }
-
-    let spoke_centers: Vec<(f32, f32)> = (0..n)
+    let offsets: Vec<(f32, f32)> = (0..n)
         .map(|i| {
             let angle = -PI / 2.0 + 2.0 * PI * i as f32 / n_f;
-            (cx + radius * angle.cos(), cy + radius * angle.sin())
+            (radius * angle.cos(), radius * angle.sin())
         })
         .collect();
+
+    let mut content = Bounds::empty();
+    content.add_centered((0.0, 0.0), HUB_W, HUB_H);
+    for &offset in &offsets {
+        content.add_centered(offset, SPOKE_W, SPOKE_H);
+    }
+    let frame = Frame::around(content, diagram.title.as_deref(), theme);
+    let (cx, cy) = (frame.dx, frame.dy);
+    let spoke_centers: Vec<(f32, f32)> = offsets.iter().map(|(x, y)| (cx + x, cy + y)).collect();
+
+    let mut builder = SvgBuilder::new(frame.width, frame.height);
+
+    if let Some(title) = &diagram.title {
+        builder.title(frame.width / 2.0, Frame::TITLE_Y, title, theme);
+    }
 
     let spoke_color = theme.layers.base;
     let hub_color = theme.layers.apex;
@@ -115,18 +113,14 @@ pub fn render(diagram: &HubSpokeDiagram, theme: &Theme) -> String {
             stroke_width,
         );
 
-        let available = SPOKE_W * 0.85;
-        let mut fs = theme.typography.label_size;
-        let tw = font::measure_text(&spoke.label, fs);
-        if tw > available && available > 0.0 {
-            fs = (fs * available / tw).max(theme.typography.label_size_min);
-        }
-        let spoke_display = if font::measure_text(&spoke.label, fs) > available {
-            font::truncate_text(&spoke.label, fs, available)
-        } else {
-            spoke.label.clone()
-        };
-        builder.text_weighted(sx, sy, &spoke_display, &text_color.to_hex(), fs, bold);
+        let (lines, fs) = font::fit_lines(
+            &spoke.label,
+            theme.typography.label_size,
+            theme.typography.label_size_min,
+            SPOKE_W * 0.85,
+            SPOKE_H - 2.0 * LABEL_INSET,
+        );
+        builder.text_lines(sx, sy, &lines, &text_color.to_hex(), fs, Some(bold));
 
         status::draw_marker(
             &mut builder,
@@ -152,18 +146,14 @@ pub fn render(diagram: &HubSpokeDiagram, theme: &Theme) -> String {
         "none",
     );
 
-    let available = HUB_W * 0.85;
-    let mut fs = theme.typography.label_size;
-    let tw = font::measure_text(&diagram.center, fs);
-    if tw > available && available > 0.0 {
-        fs = (fs * available / tw).max(theme.typography.label_size_min);
-    }
-    let hub_display = if font::measure_text(&diagram.center, fs) > available {
-        font::truncate_text(&diagram.center, fs, available)
-    } else {
-        diagram.center.clone()
-    };
-    builder.text(cx, cy, &hub_display, &hub_text_color.to_hex(), fs);
+    let (lines, fs) = font::fit_lines(
+        &diagram.center,
+        theme.typography.label_size,
+        theme.typography.label_size_min,
+        HUB_W * 0.85,
+        HUB_H - 2.0 * LABEL_INSET,
+    );
+    builder.text_lines(cx, cy, &lines, &hub_text_color.to_hex(), fs, None);
 
     builder.build(theme.backdrop_fill().as_deref())
 }
