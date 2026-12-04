@@ -156,6 +156,16 @@ fn state_invalid_examples_fail_to_parse() {
 }
 
 #[test]
+fn stack_valid_examples_parse_successfully() {
+    assert_valid_examples("stack");
+}
+
+#[test]
+fn stack_invalid_examples_fail_to_parse() {
+    assert_invalid_examples("stack");
+}
+
+#[test]
 fn system_valid_examples_parse_successfully() {
     assert_valid_examples("system");
 }

@@ -1,0 +1,43 @@
+kind = "stack"
+
+[[stacks]]
+label = "Virtual machine"
+
+[[stacks]]
+label = "Container"
+
+[[layers]]
+stack = "Virtual machine"
+label = "App"
+
+[[layers]]
+stack = "Virtual machine"
+label = "Libraries"
+
+[[layers]]
+stack = "Virtual machine"
+label = "Guest OS"
+
+[[layers]]
+stack = "Virtual machine"
+label = "Hypervisor"
+
+[[layers]]
+stack = "Virtual machine"
+label = "Server"
+
+[[layers]]
+stack = "Containers"
+label = "App"
+
+[[layers]]
+stack = "Container"
+label = "Libraries"
+
+[[layers]]
+stack = "Container"
+label = "Container engine"
+
+[[layers]]
+stack = "Container"
+label = "Server"

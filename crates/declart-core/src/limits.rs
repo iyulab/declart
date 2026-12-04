@@ -312,6 +312,21 @@ fn comparison(view: &str, columns: &[String], rows: &[String], cells: &[String])
     s
 }
 
+/// Two stacks, the layers shared out between them.
+fn stack(view: &str, stacks: &[String], layers: &[String]) -> String {
+    let mut s = header("stack", view);
+    for label in stacks {
+        s.push_str(&format!("[[stacks]]\nlabel = \"{label}\"\n"));
+    }
+    for (i, label) in layers.iter().enumerate() {
+        let stack = &stacks[i * stacks.len() / layers.len()];
+        s.push_str(&format!(
+            "[[layers]]\nstack = \"{stack}\"\nlabel = \"{label}\"\n"
+        ));
+    }
+    s
+}
+
 fn states(view: &str, labels: &[String]) -> String {
     let mut s = header("state", view);
     for (i, label) in labels.iter().enumerate() {
@@ -444,6 +459,14 @@ fn slots(kind: &str, view: &str) -> Vec<Slot> {
             }),
             slot("rows[].cells[]", 4, "2 columns, 2 rows", |v, l| {
                 comparison(v, &[filler(0), filler(1)], &[filler(2), filler(3)], l)
+            }),
+        ],
+        "stack" => vec![
+            slot("stacks[].label", 2, "2 stacks, 2 layers each", |v, l| {
+                stack(v, l, &[filler(0), filler(1), filler(2), filler(3)])
+            }),
+            slot("layers[].label", 4, "2 stacks, 2 layers each", |v, l| {
+                stack(v, &[filler(5), filler(6)], l)
             }),
         ],
         "state" => vec![

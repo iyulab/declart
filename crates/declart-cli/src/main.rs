@@ -55,7 +55,7 @@ enum Commands {
     },
     /// Show how long a label can be in each place it goes in a diagram kind
     Limits {
-        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state
+        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state, system, stack
         kind: String,
         /// View of the kind [default: the kind's first view]
         #[arg(long)]
@@ -63,7 +63,7 @@ enum Commands {
     },
     /// Show what a declaration of a diagram kind may contain: fields, values, counts and rules
     Schema {
-        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state
+        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state, system, stack
         kind: String,
         /// View of the kind [default: what a declaration without `view` is read as]
         #[arg(long)]
@@ -71,7 +71,7 @@ enum Commands {
     },
     /// Print a starter TOML declaration for a diagram kind
     Init {
-        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state
+        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state, system, stack
         kind: String,
     },
     /// Watch a file and re-render on every change
@@ -674,6 +674,39 @@ from = "api"
 to = "queue"
 label = "jobs"
 relation = "indirect"
+"#,
+        ),
+        "stack" => Some(
+            r#"kind = "stack"
+title = "My Stacks"
+
+[[stacks]]
+label = "Before"
+
+[[stacks]]
+label = "After"
+
+[[layers]]
+stack = "Before"
+label = "Screens"
+
+[[layers]]
+stack = "Before"
+label = "Business rules"
+
+[[layers]]
+stack = "Before"
+label = "Database"
+
+[[layers]]
+stack = "After"
+label = "Screens"
+covers = ["Screens"]
+
+[[layers]]
+stack = "After"
+label = "One service"
+covers = ["Business rules", "Database"]
 "#,
         ),
         _ => None,

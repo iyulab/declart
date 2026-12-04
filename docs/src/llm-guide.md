@@ -30,6 +30,7 @@ Declart v0.16+ uses a two-level structure:
 | `comparison` | — | No view field |
 | `state` | — | No view field. States + directed transitions |
 | `system` | — | No view field. Nodes in nested groups + labelled links. At most 16 nodes, 6 groups, 24 links |
+| `stack` | — | No view field. 2–3 stacks of layers side by side; `covers` says which layers correspond |
 
 ## Workflow
 
@@ -662,6 +663,73 @@ relation = "indirect"
 ```
 
 > **Rule**: at least 2 nodes; at most 16 nodes, 6 groups, 24 links (split a bigger diagram in two). Node and group `id`s share one namespace. `group` / `parent` name a group; groups nest at most two deep. A link's `from` / `to` name a node or a group, never an end and itself, never a group and something inside it. `direction` is `forward` (default), `both` or `none`; `relation` is `direct` (default) or `indirect`; `role` is `store`, `external` or `actor`. Never give coordinates or sizes.
+
+---
+
+### Stack — Layered structures side by side
+
+**Prompt**: *"Generate a Declart stack diagram that sets the OSI model next to TCP/IP. Use kind = 'stack' with two `[[stacks]]`, list each stack's `[[layers]]` from top to bottom, and give every TCP/IP layer `covers` with the OSI layers it corresponds to."*
+
+```toml
+kind = "stack"
+title = "Two Views of a Network"
+
+[[stacks]]
+label = "OSI"
+
+[[stacks]]
+label = "TCP/IP"
+
+[[layers]]
+stack = "OSI"
+label = "Application"
+
+[[layers]]
+stack = "OSI"
+label = "Presentation"
+
+[[layers]]
+stack = "OSI"
+label = "Session"
+
+[[layers]]
+stack = "OSI"
+label = "Transport"
+
+[[layers]]
+stack = "OSI"
+label = "Network"
+
+[[layers]]
+stack = "OSI"
+label = "Data link"
+
+[[layers]]
+stack = "OSI"
+label = "Physical"
+
+[[layers]]
+stack = "TCP/IP"
+label = "Application layer"
+covers = ["Application", "Presentation", "Session"]
+
+[[layers]]
+stack = "TCP/IP"
+label = "Transport layer"
+covers = ["Transport"]
+
+[[layers]]
+stack = "TCP/IP"
+label = "Internet layer"
+covers = ["Network"]
+
+[[layers]]
+stack = "TCP/IP"
+label = "Link layer"
+covers = ["Data link", "Physical"]
+```
+
+> **Rule**: 2 or 3 stacks, 1–8 layers each, listed from top to bottom. `covers` names layers of the **first** stack that follow one another; in a stack that uses it, every layer has it. Leave it out everywhere when the stacks only differ in their layers. Never give heights. One list of layers is a `tier`.
 
 ---
 

@@ -1,0 +1,53 @@
+kind = "stack"
+title = "맡는 일의 범위"
+
+[[stacks]]
+label = "직접 운영"
+
+[[stacks]]
+label = "플랫폼을 빌림"
+
+[[stacks]]
+label = "소프트웨어를 빌림"
+
+[[layers]]
+stack = "직접 운영"
+label = "앱"
+
+[[layers]]
+stack = "직접 운영"
+label = "데이터"
+
+[[layers]]
+stack = "직접 운영"
+label = "실행 환경"
+
+[[layers]]
+stack = "직접 운영"
+label = "운영체제"
+
+[[layers]]
+stack = "직접 운영"
+label = "가상화"
+
+[[layers]]
+stack = "직접 운영"
+label = "서버"
+
+[[layers]]
+stack = "플랫폼을 빌림"
+label = "앱과 데이터"
+covers = ["앱", "데이터"]
+emphasis = "primary"
+
+[[layers]]
+stack = "플랫폼을 빌림"
+label = "제공자가 맡는 플랫폼"
+covers = ["실행 환경", "운영체제", "가상화", "서버"]
+emphasis = "secondary"
+
+[[layers]]
+stack = "소프트웨어를 빌림"
+label = "제공자가 전부 맡는다"
+covers = ["앱", "데이터", "실행 환경", "운영체제", "가상화", "서버"]
+emphasis = "secondary"

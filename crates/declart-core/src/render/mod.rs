@@ -12,6 +12,7 @@ pub(crate) mod mind_map;
 pub(crate) mod org_chart;
 pub(crate) mod process;
 pub(crate) mod pyramid;
+pub(crate) mod stack;
 pub(crate) mod state;
 pub(crate) mod status;
 mod svg;
@@ -48,6 +49,7 @@ pub fn render_opts(
         Diagram::Comparison(d) => comparison::render(d, theme),
         Diagram::State(d) => state::render(d, theme),
         Diagram::System(d) => system::render(d, theme),
+        Diagram::Stack(d) => stack::render(d, theme),
     };
     let svg = with_text_equivalent(svg, diagram);
     if let Some(w) = width {
@@ -188,6 +190,7 @@ mod tests {
         const NAMES: &[&str] = &[
             "label", "title", "parent", "actor", "from", "to", "trigger", "center", "effect",
             "x_axis", "y_axis", "x_low", "x_high", "y_low", "y_high", "initial", "final", "group",
+            "stack",
         ];
         input
             .lines()

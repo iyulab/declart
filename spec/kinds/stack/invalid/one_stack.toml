@@ -1,0 +1,32 @@
+kind = "stack"
+
+[[stacks]]
+label = "OSI"
+
+[[layers]]
+stack = "OSI"
+label = "Application"
+
+[[layers]]
+stack = "OSI"
+label = "Presentation"
+
+[[layers]]
+stack = "OSI"
+label = "Session"
+
+[[layers]]
+stack = "OSI"
+label = "Transport"
+
+[[layers]]
+stack = "OSI"
+label = "Network"
+
+[[layers]]
+stack = "OSI"
+label = "Data link"
+
+[[layers]]
+stack = "OSI"
+label = "Physical"

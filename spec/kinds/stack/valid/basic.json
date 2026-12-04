@@ -1,0 +1,40 @@
+{
+  "kind": "stack",
+  "stacks": [
+    {
+      "label": "Before"
+    },
+    {
+      "label": "After"
+    }
+  ],
+  "layers": [
+    {
+      "stack": "Before",
+      "label": "Screens"
+    },
+    {
+      "stack": "Before",
+      "label": "Rules"
+    },
+    {
+      "stack": "Before",
+      "label": "Data"
+    },
+    {
+      "stack": "After",
+      "label": "Screens",
+      "covers": [
+        "Screens"
+      ]
+    },
+    {
+      "stack": "After",
+      "label": "Service",
+      "covers": [
+        "Rules",
+        "Data"
+      ]
+    }
+  ]
+}

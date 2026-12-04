@@ -75,6 +75,7 @@ let svg = render(&diagram, &DEFAULT_THEME)?;
 | `comparison` | — |
 | `state` | — |
 | `system` | — |
+| `stack` | — |
 
 ## Semantic item attributes
 

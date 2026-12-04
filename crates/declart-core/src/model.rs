@@ -273,6 +273,30 @@ pub struct ComparisonDiagram {
     pub rows: Vec<ComparisonRow>,
 }
 
+/// One of the stacks of layers standing side by side.
+#[derive(Debug, Clone)]
+pub struct Stack {
+    pub label: String,
+    /// From top to bottom.
+    pub layers: Vec<StackLayer>,
+}
+
+/// A layer of a stack.
+#[derive(Debug, Clone)]
+pub struct StackLayer {
+    pub label: String,
+    pub emphasis: Option<Emphasis>,
+    /// The layers of the first stack this one corresponds to, as positions in it.
+    pub covers: Option<std::ops::Range<usize>>,
+}
+
+/// Model for the Stack kind — two or three stacks of layers, compared side by side.
+#[derive(Debug, Clone)]
+pub struct StackDiagram {
+    pub title: Option<String>,
+    pub stacks: Vec<Stack>,
+}
+
 /// Semantic lifecycle role for a state node.
 #[derive(Debug, Clone, PartialEq)]
 pub enum StateRole {
@@ -406,6 +430,7 @@ pub enum Diagram {
     Comparison(ComparisonDiagram),
     State(StateDiagram),
     System(SystemDiagram),
+    Stack(StackDiagram),
 }
 
 #[cfg(test)]

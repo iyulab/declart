@@ -11,10 +11,10 @@ use crate::parse::{
     checked_view, names, COMPARISON_MAX_COLUMNS, COMPARISON_MAX_ROWS, CYCLE_MIN_ITEMS, EMPHASES,
     FISHBONE_MAX_CATEGORIES, FISHBONE_MIN_CATEGORIES, FUNNEL_MAX_ITEMS, FUNNEL_MIN_ITEMS,
     HUB_SPOKE_MIN_SPOKES, KINDS, LINK_DIRECTIONS, LINK_RELATIONS, MATRIX_QUADRANT_COUNT,
-    MAX_ITEMS_PER_QUADRANT, ORDINAL_MIN_DATES, QUADRANT_POSITIONS, STATE_MIN_STATES, STATE_ROLES,
-    STATUSES, SWIMLANE_MIN_ACTORS, SYSTEM_MAX_GROUPS, SYSTEM_MAX_LINKS, SYSTEM_MAX_NODES,
-    SYSTEM_MIN_NODES, SYSTEM_ROLES, TIMELINE_MIN_EVENTS, TRANSITION_KINDS, VENN_MAX_SETS,
-    VENN_MIN_SETS,
+    MAX_ITEMS_PER_QUADRANT, ORDINAL_MIN_DATES, QUADRANT_POSITIONS, STACK_MAX_LAYERS,
+    STACK_MAX_STACKS, STACK_MIN_STACKS, STATE_MIN_STATES, STATE_ROLES, STATUSES,
+    SWIMLANE_MIN_ACTORS, SYSTEM_MAX_GROUPS, SYSTEM_MAX_LINKS, SYSTEM_MAX_NODES, SYSTEM_MIN_NODES,
+    SYSTEM_ROLES, TIMELINE_MIN_EVENTS, TRANSITION_KINDS, VENN_MAX_SETS, VENN_MIN_SETS,
 };
 use serde::Serialize;
 
@@ -157,6 +157,7 @@ pub fn schema(kind: &str, view: Option<&str>) -> Result<Schema, DeclartError> {
         "comparison" => comparison(&mut s),
         "state" => state(&mut s),
         "system" => system(&mut s),
+        "stack" => stack(&mut s),
         _ => unreachable!("every kind in KINDS is handled"),
     }
     Ok(s)
@@ -406,6 +407,47 @@ fn comparison(s: &mut Schema) {
     ));
     s.rules
         .push("every row has exactly as many `cells` as there are columns".to_string());
+}
+
+fn stack(s: &mut Schema) {
+    s.collections.push(collection(
+        "stacks",
+        STACK_MIN_STACKS,
+        Some(STACK_MAX_STACKS),
+        vec![text("label", true, None)],
+    ));
+    s.collections.push(collection(
+        "layers",
+        STACK_MIN_STACKS,
+        None,
+        vec![
+            typed(
+                "stack",
+                FieldType::Reference,
+                true,
+                Some("the label of the stack the layer is in; a stack's layers are listed from top to bottom"),
+            ),
+            text("label", true, None),
+            typed(
+                "covers",
+                FieldType::StringList,
+                false,
+                Some("the labels of the layers of the first stack this one corresponds to"),
+            ),
+            choice("emphasis", names(EMPHASES), false),
+        ],
+    ));
+    for rule in [
+        "stack labels are unique, and so are the labels of the first stack's layers".to_string(),
+        "`stack` names the label of a stack".to_string(),
+        format!("every stack has 1 to {STACK_MAX_LAYERS} layers"),
+        "`covers` lists layers of the first stack that follow one another, each once".to_string(),
+        "no layer of the first stack has `covers`; in another stack every layer has it or none does"
+            .to_string(),
+        "what a layer covers lies below what the layer before it in its stack covers".to_string(),
+    ] {
+        s.rules.push(rule);
+    }
 }
 
 fn state(s: &mut Schema) {

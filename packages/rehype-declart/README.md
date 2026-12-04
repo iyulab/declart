@@ -59,7 +59,7 @@ Invalid diagram declarations produce a `<figure class="declart-error">` element 
 
 ## Supported diagram kinds
 
-`flow` (process · cycle · funnel) · `tier` (pyramid) · `hierarchy` (org_chart · fishbone) · `matrix` · `hub_spoke` · `venn` · `timeline` · `comparison`
+`flow` (process · cycle · funnel) · `tier` (pyramid) · `hierarchy` (org_chart · fishbone) · `matrix` · `hub_spoke` · `venn` · `timeline` (calendar · ordinal) · `comparison` · `state` · `system` · `stack`
 
 ## License
 

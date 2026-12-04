@@ -3,7 +3,7 @@
 
 use crate::model::{
     Diagram, FlowView, HierarchyDiagram, HierarchyNode, HierarchyView, LinkDirection, LinkRelation,
-    StateRole, TierView, TimelineWhen, TransitionKind,
+    StackLayer, StateRole, TierView, TimelineWhen, TransitionKind,
 };
 
 /// A short accessible name for `diagram`: its declared `title`, or its kind and view
@@ -31,6 +31,7 @@ pub fn accessible_name(diagram: &Diagram) -> String {
         Diagram::Comparison(_) => "Comparison",
         Diagram::State(_) => "State",
         Diagram::System(_) => "System",
+        Diagram::Stack(_) => "Stack",
     };
     format!("{kind} diagram")
 }
@@ -131,6 +132,28 @@ pub fn describe(diagram: &Diagram) -> String {
                 })
                 .collect();
             format!("Timeline: {}", events.join("; "))
+        }
+        Diagram::Stack(d) => {
+            let first = &d.stacks[0].layers;
+            let layer = |l: &StackLayer| match &l.covers {
+                None => l.label.clone(),
+                Some(covered) => {
+                    let names: Vec<&str> = first[covered.clone()]
+                        .iter()
+                        .map(|f| f.label.as_str())
+                        .collect();
+                    format!("{} (covers {})", l.label, names.join(", "))
+                }
+            };
+            let stacks: Vec<String> = d
+                .stacks
+                .iter()
+                .map(|s| {
+                    let layers: Vec<String> = s.layers.iter().map(layer).collect();
+                    format!("{}: {}", s.label, layers.join(", "))
+                })
+                .collect();
+            format!("Layers from top to bottom. {}", stacks.join("; "))
         }
         Diagram::Comparison(d) => {
             let names = |labels: Vec<&str>| labels.join(", ");
@@ -280,6 +303,7 @@ fn title(diagram: &Diagram) -> Option<&str> {
         Diagram::Comparison(d) => d.title.as_deref(),
         Diagram::State(d) => d.title.as_deref(),
         Diagram::System(d) => d.title.as_deref(),
+        Diagram::Stack(d) => d.title.as_deref(),
     }
     .filter(|t| !t.trim().is_empty())
 }

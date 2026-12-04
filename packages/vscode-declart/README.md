@@ -12,7 +12,7 @@ Live diagram preview for [Declart](https://github.com/iyulab/declart) TOML/JSON 
 
 ## Supported diagram kinds
 
-`pyramid` · `process` · `cycle` · `matrix` · `hub_spoke` · `venn` · `timeline` · `fishbone` · `org_chart` · `funnel` · `comparison`
+`pyramid` · `process` · `cycle` · `matrix` · `hub_spoke` · `venn` · `timeline` · `fishbone` · `org_chart` · `funnel` · `comparison` · `state` · `system` · `stack`
 
 ## Usage
 

@@ -4,6 +4,7 @@
 
 ### Added
 
+- **New kind `stack`: two or three layered structures side by side.** `[[stacks]]` names them and `[[layers]]` lists the layers of each from top to bottom. A layer's `covers` names the layers of the first stack it corresponds to, and the engine draws it level with them and as tall (OSI and TCP/IP, one service in place of three). Without `covers` the layers are equal and stand on one floor, so a layer one side lacks shows as an empty place. `schema`, `limits`, `describe` and `declart init stack` cover it. **Breaking (Rust API)**: `Diagram` gains `Stack`.
 - **`timeline` takes `view = "ordinal"`, for an order without calendar dates** — generations, stages, eras. A `date` is the name of a place in the order, the order is the one the events are declared in, and a period's `start` and `end` name two of those dates. Dates stand at equal distances; overlapping periods stack in rows as before. Without `view`, or with `view = "calendar"`, nothing changes. `views("timeline")` now lists both. **Breaking (Rust API)**: `TimelineDiagram` gains `view: TimelineView`.
 
 ### Changed

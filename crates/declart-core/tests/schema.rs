@@ -66,6 +66,10 @@ fn fixture(kind: &str, view: Option<&str>) -> Value {
             json!({ "kind": kind, "columns": labelled("C", 2),
                 "rows": [{ "label": "R0", "cells": ["a", "b"] }] })
         }
+        "stack" => json!({ "kind": kind, "stacks": labelled("L", 2), "layers": [
+            { "stack": "L0", "label": "L0" },
+            { "stack": "L1", "label": "L1" },
+        ]}),
         "state" => json!({ "kind": kind, "states": labelled("L", 2) }),
         "system" => json!({ "kind": kind, "nodes": [
             { "id": "n0", "label": "L0" },
@@ -205,6 +209,7 @@ fn belongs_to_a_rule(kind: &str, collection: &str, field: &str) -> bool {
         ("timeline", "events", "date" | "start" | "end")
             | ("hierarchy", "nodes", "parent")
             | ("matrix", "quadrants", "position")
+            | ("stack", "layers", "covers")
             | ("system", "groups", "parent")
             | ("system", "nodes", "group")
     )
@@ -361,6 +366,9 @@ fn with_count(v: &Value, c: &Collection, n: usize) -> Value {
             if e.get("date").is_some() {
                 e["date"] = json!(format!("2024-01-{:02}", i + 1));
             }
+            if e.get("stack").is_some() {
+                e["stack"] = json!(format!("L{}", i % 2));
+            }
             if e.get("actor").is_some() {
                 e["actor"] = json!(if i % 2 == 0 { "a" } else { "b" });
             }
@@ -368,6 +376,12 @@ fn with_count(v: &Value, c: &Collection, n: usize) -> Value {
         })
         .collect();
     v[c.name] = Value::Array(elements);
+    // Every stack has a layer.
+    if c.name == "stacks" {
+        v["layers"] = (0..n)
+            .map(|i| json!({ "stack": format!("L{i}"), "label": "x" }))
+            .collect();
+    }
     // A row has one cell per column.
     if c.name == "columns" {
         v["rows"][0]["cells"] = json!(vec!["x"; n]);
@@ -530,6 +544,60 @@ fn violations(kind: &str, view: Option<&str>) -> Vec<Vec<Mutation>> {
             m(|v| v["rows"][0]["cells"] = json!(["a"])),
             m(|v| v["rows"][0]["cells"] = json!(["a", "b", "c"])),
         ]],
+        ("stack", _) => {
+            fn cover(v: &mut Value, of: &[&[&str]]) {
+                v["layers"] = json!([
+                    { "stack": "L0", "label": "a" },
+                    { "stack": "L0", "label": "b" },
+                    { "stack": "L0", "label": "c" },
+                ]);
+                for names in of {
+                    push(
+                        v,
+                        "layers",
+                        json!({ "stack": "L1", "label": "x", "covers": names }),
+                    );
+                }
+            }
+            vec![
+                vec![
+                    m(|v| v["stacks"][1]["label"] = json!("L0")),
+                    m(|v| push(v, "layers", json!({ "stack": "L0", "label": "L0" }))),
+                ],
+                vec![m(|v| {
+                    push(v, "layers", json!({ "stack": "nope", "label": "x" }))
+                })],
+                vec![
+                    m(|v| v["layers"][1]["stack"] = json!("L0")),
+                    m(|v| {
+                        for i in 0..8 {
+                            push(
+                                v,
+                                "layers",
+                                json!({ "stack": "L0", "label": format!("x{i}") }),
+                            )
+                        }
+                    }),
+                ],
+                vec![
+                    m(|v| cover(v, &[&["a", "c"]])),
+                    m(|v| cover(v, &[&["a", "a"]])),
+                    m(|v| cover(v, &[&["nope"]])),
+                    m(|v| cover(v, &[&[]])),
+                ],
+                vec![
+                    m(|v| v["layers"][0]["covers"] = json!(["L0"])),
+                    m(|v| {
+                        cover(v, &[&["a"]]);
+                        push(v, "layers", json!({ "stack": "L1", "label": "y" }));
+                    }),
+                ],
+                vec![
+                    m(|v| cover(v, &[&["b"], &["a"]])),
+                    m(|v| cover(v, &[&["a", "b"], &["b", "c"]])),
+                ],
+            ]
+        }
         ("state", _) => vec![
             vec![m(|v| push(v, "states", json!({ "label": "L0" })))],
             vec![m(|v| {

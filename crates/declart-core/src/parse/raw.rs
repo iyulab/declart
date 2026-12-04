@@ -274,3 +274,31 @@ pub struct RawSystemLink {
     pub direction: Option<String>,
     pub relation: Option<String>,
 }
+
+/// Raw representation for the stack kind.
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RawStackDiagram {
+    pub kind: String,
+    pub title: Option<String>,
+    #[serde(default)]
+    pub stacks: Vec<RawStack>,
+    #[serde(default)]
+    pub layers: Vec<RawStackLayer>,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RawStack {
+    pub label: String,
+}
+
+/// A layer, listed from the top of its stack to the bottom. `covers` names layers of the first stack.
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RawStackLayer {
+    pub stack: String,
+    pub label: String,
+    pub covers: Option<Vec<String>>,
+    pub emphasis: Option<String>,
+}

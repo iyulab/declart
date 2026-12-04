@@ -82,6 +82,7 @@ test.describe('Playground — example selector (all examples)', () => {
     ['hub_spoke',          'hub_spoke'],
     ['venn',               'venn'],
     ['timeline',           'timeline'],
+    ['stack',              'stack'],
     ['timeline_ordinal',   'timeline/ordinal'],
     ['comparison',         'comparison'],
     ['flow_swimlane',      'flow/swimlane'],

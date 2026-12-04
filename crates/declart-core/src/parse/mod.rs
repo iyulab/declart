@@ -5,10 +5,10 @@ use crate::error::DeclartError;
 use crate::model::{
     ComparisonColumn, ComparisonDiagram, ComparisonRow, Diagram, Emphasis, FlowDiagram, FlowItem,
     FlowView, HierarchyDiagram, HierarchyNode, HierarchyView, HubSpokeDiagram, Item, LinkDirection,
-    LinkRelation, MatrixDiagram, StateDiagram, StateNode, StateRole, StateTransition, Status,
-    SystemDiagram, SystemGroup, SystemLink, SystemNode, SystemRole, TierDiagram, TierView,
-    TimelineDiagram, TimelineEvent, TimelineView, TimelineWhen, TransitionKind, VennDiagram,
-    VennIntersection, VennSet,
+    LinkRelation, MatrixDiagram, Stack, StackDiagram, StackLayer, StateDiagram, StateNode,
+    StateRole, StateTransition, Status, SystemDiagram, SystemGroup, SystemLink, SystemNode,
+    SystemRole, TierDiagram, TierView, TimelineDiagram, TimelineEvent, TimelineView, TimelineWhen,
+    TransitionKind, VennDiagram, VennIntersection, VennSet,
 };
 
 pub fn parse(input: &str) -> Result<Diagram, DeclartError> {
@@ -29,6 +29,7 @@ pub fn parse(input: &str) -> Result<Diagram, DeclartError> {
         "comparison" => { let raw: raw::RawComparisonDiagram = toml::from_str(input).map_err(|e| keyed_cells(toml::from_str(input).ok(), e))?; validate_comparison(raw) }
         "state" => { let raw: raw::RawStateDiagram = toml::from_str(input)?; validate_state(raw) }
         "system" => { let raw: raw::RawSystemDiagram = toml::from_str(input)?; validate_system(raw) }
+        "stack" => { let raw: raw::RawStackDiagram = toml::from_str(input)?; validate_stack(raw) }
         other => Err(DeclartError::UnknownKind(other.to_string())),
     }
 }
@@ -47,6 +48,7 @@ pub const KINDS: &[&str] = &[
     "comparison",
     "state",
     "system",
+    "stack",
 ];
 
 // ---- The rules the parser enforces, named so `schema` reads the same numbers -----------------
@@ -126,6 +128,9 @@ pub(crate) const VENN_MAX_SETS: usize = 3;
 pub(crate) const TIMELINE_MIN_EVENTS: usize = 2;
 pub(crate) const ORDINAL_MIN_DATES: usize = 2;
 pub(crate) const HUB_SPOKE_MIN_SPOKES: usize = 2;
+pub(crate) const STACK_MIN_STACKS: usize = 2;
+pub(crate) const STACK_MAX_STACKS: usize = 3;
+pub(crate) const STACK_MAX_LAYERS: usize = 8;
 pub(crate) const STATE_MIN_STATES: usize = 2;
 pub(crate) const COMPARISON_MAX_ROWS: usize = 20;
 pub(crate) const COMPARISON_MAX_COLUMNS: usize = 16;
@@ -138,7 +143,7 @@ pub fn views(kind: &str) -> Option<&'static [&'static str]> {
         "tier" => Some(TIER_VIEWS),
         "hierarchy" => Some(HIERARCHY_VIEWS),
         "timeline" => Some(TIMELINE_VIEWS),
-        "matrix" | "hub_spoke" | "venn" | "comparison" | "state" | "system" => Some(&[]),
+        "matrix" | "hub_spoke" | "venn" | "comparison" | "state" | "system" | "stack" => Some(&[]),
         _ => None,
     }
 }
@@ -185,6 +190,7 @@ pub fn parse_json(input: &str) -> Result<Diagram, DeclartError> {
         "comparison" => { let raw: raw::RawComparisonDiagram = serde_json::from_str(input).map_err(|e| keyed_cells(serde_json::from_str(input).ok(), e))?; validate_comparison(raw) }
         "state" => { let raw: raw::RawStateDiagram = serde_json::from_str(input)?; validate_state(raw) }
         "system" => { let raw: raw::RawSystemDiagram = serde_json::from_str(input)?; validate_system(raw) }
+        "stack" => { let raw: raw::RawStackDiagram = serde_json::from_str(input)?; validate_stack(raw) }
         other => Err(DeclartError::UnknownKind(other.to_string())),
     }
 }
@@ -832,6 +838,162 @@ fn validate_hub_spoke(raw: raw::RawHubSpokeDiagram) -> Result<Diagram, DeclartEr
         center: raw.center,
         spokes,
     }))
+}
+
+fn validate_stack(raw: raw::RawStackDiagram) -> Result<Diagram, DeclartError> {
+    debug_assert_eq!(raw.kind, "stack");
+    let invalid = |field: &str, value: String, hint: String| DeclartError::InvalidValue {
+        field: field.to_string(),
+        value,
+        hint,
+    };
+    let n = raw.stacks.len();
+    if !(STACK_MIN_STACKS..=STACK_MAX_STACKS).contains(&n) {
+        return Err(invalid(
+            "stacks",
+            format!("{n} stacks"),
+            format!("A `stack` diagram compares {STACK_MIN_STACKS} or {STACK_MAX_STACKS} stacks. For a single one use `kind = \"tier\"`"),
+        ));
+    }
+    let names: Vec<String> = raw.stacks.into_iter().map(|s| s.label).collect();
+    if let Some(name) = repeated(&names) {
+        return Err(invalid(
+            "stacks",
+            name.clone(),
+            "Stack labels must be unique: a layer names its stack by label".to_string(),
+        ));
+    }
+
+    let mut by_stack: Vec<Vec<raw::RawStackLayer>> = names.iter().map(|_| Vec::new()).collect();
+    for layer in raw.layers {
+        let Some(i) = names.iter().position(|s| *s == layer.stack) else {
+            return Err(invalid(
+                "stack",
+                layer.stack,
+                format!("Not a declared stack. The stacks are: {}", names.join(", ")),
+            ));
+        };
+        by_stack[i].push(layer);
+    }
+    for (name, layers) in names.iter().zip(&by_stack) {
+        if layers.is_empty() || layers.len() > STACK_MAX_LAYERS {
+            return Err(invalid(
+                "layers",
+                format!("{} in stack `{name}`", layers.len()),
+                format!("Every stack has 1 to {STACK_MAX_LAYERS} layers"),
+            ));
+        }
+    }
+
+    let first: Vec<String> = by_stack[0].iter().map(|l| l.label.clone()).collect();
+    if let Some(label) = repeated(&first) {
+        return Err(invalid(
+            "layers",
+            label.clone(),
+            "The layers of the first stack have unique labels: `covers` names them".to_string(),
+        ));
+    }
+    let stacks = names
+        .into_iter()
+        .zip(by_stack)
+        .enumerate()
+        .map(|(i, (label, layers))| {
+            Ok(Stack {
+                layers: stack_layers(&label, layers, &first, i == 0)?,
+                label,
+            })
+        })
+        .collect::<Result<Vec<_>, DeclartError>>()?;
+    Ok(Diagram::Stack(StackDiagram {
+        title: raw.title,
+        stacks,
+    }))
+}
+
+/// The first of `names` that also stands earlier in the list.
+fn repeated(names: &[String]) -> Option<&String> {
+    (names.iter().enumerate())
+        .find(|(i, name)| names[..*i].contains(name))
+        .map(|(_, name)| name)
+}
+
+/// The layers of one stack, their `covers` resolved to positions in the `first` stack.
+fn stack_layers(
+    stack: &str,
+    layers: Vec<raw::RawStackLayer>,
+    first: &[String],
+    is_first: bool,
+) -> Result<Vec<StackLayer>, DeclartError> {
+    let error = |layer: &str, value: String, hint: String| DeclartError::InvalidValue {
+        field: format!("covers of layer `{layer}`"),
+        value,
+        hint,
+    };
+    let any = layers.iter().any(|l| l.covers.is_some());
+    let mut free_from = 0;
+    layers
+        .into_iter()
+        .map(|layer| {
+            let emphasis = parse_emphasis(layer.emphasis.as_deref())?;
+            let covers = match layer.covers {
+                None if any && !is_first => {
+                    return Err(error(
+                        &layer.label,
+                        "none".to_string(),
+                        format!("When one layer of a stack has `covers`, all of them do; only some in `{stack}` have it"),
+                    ))
+                }
+                None => None,
+                Some(_) if is_first => {
+                    return Err(error(
+                        &layer.label,
+                        "a list".to_string(),
+                        "`covers` names layers of the first stack, so the first stack itself has none".to_string(),
+                    ))
+                }
+                Some(names) => {
+                    let mut at = names
+                        .iter()
+                        .map(|name| {
+                            first.iter().position(|l| l == name).ok_or_else(|| {
+                                error(
+                                    &layer.label,
+                                    name.clone(),
+                                    format!("Not a layer of the first stack. Its layers are: {}", first.join(", ")),
+                                )
+                            })
+                        })
+                        .collect::<Result<Vec<_>, _>>()?;
+                    at.sort_unstable();
+                    let Some(start) = at
+                        .first()
+                        .copied()
+                        .filter(|_| at.windows(2).all(|w| w[1] == w[0] + 1))
+                    else {
+                        return Err(error(
+                            &layer.label,
+                            names.join(", "),
+                            "`covers` lists one or more layers that follow one another in the first stack, each once".to_string(),
+                        ));
+                    };
+                    if start < free_from {
+                        return Err(error(
+                            &layer.label,
+                            names.join(", "),
+                            format!("The layers of `{stack}` are listed from top to bottom, so what each one covers lies below what the one before it covers"),
+                        ));
+                    }
+                    free_from = start + at.len();
+                    Some(start..free_from)
+                }
+            };
+            Ok(StackLayer {
+                label: layer.label,
+                emphasis,
+                covers,
+            })
+        })
+        .collect()
 }
 
 /// The error for a comparison that does not read: how to change it when its rows name their cells by

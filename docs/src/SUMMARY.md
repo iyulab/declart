@@ -30,3 +30,4 @@
 - [Comparison](kinds/comparison.md)
 - [State](kinds/state.md)
 - [System](kinds/system.md)
+- [Stack](kinds/stack.md)

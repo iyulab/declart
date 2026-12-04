@@ -15,9 +15,9 @@ Declart is a **prose diagram** library: diagrams that belong in blog posts, repo
 
 **[📖 Documentation & Spec](https://iyulab.github.io/declart/)** · **[🛝 Live Playground](https://iyulab.github.io/declart/playground/index.html)** — edit a declaration and watch it render in your browser · **[🔌 Obsidian plugin](https://github.com/iyulab/obsidian-declart)** — render `declart` code blocks in your notes
 
-## Ten diagram kinds
+## Eleven diagram kinds
 
-<img src="assets/gallery.png" alt="Gallery of the ten diagram kinds: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state and system, each rendered from a short declaration" width="100%">
+<img src="assets/gallery.png" alt="Gallery of the eleven diagram kinds: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state, system and stack, each rendered from a short declaration" width="100%">
 
 Every diagram above is rendered from a declaration of a few lines; the sources are in [`assets/src/`](assets/src/). See [Scope](#scope) for what each kind covers.
 
@@ -164,6 +164,7 @@ The test: *"What is the relationship between these items?"* If the answer change
 | `comparison` | Criteria evaluation | Is it a table — items against criteria, options or points in time? |
 | `state` | Named lifecycle | Do items move between named states? |
 | `system` | Bounded components and links | Are components grouped in boundaries or linked beyond a tree? |
+| `stack` | Corresponding layers | Are layered structures set side by side? |
 
 ### Decision rule
 
@@ -202,6 +203,7 @@ Anchored on the categories PowerPoint SmartArt established, prioritizing what ex
 - **Comparison** (`kind = "comparison"`) — item × criteria evaluation table
 - **State** (`kind = "state"`) — system lifecycle as named states and directed transitions
 - **System** (`kind = "system"`) — a conceptual architecture: components in nested boundaries, joined by labelled links (at most 16 nodes, 6 groups and 24 links)
+- **Stack** (`kind = "stack"`) — two or three layered structures side by side, with the layers that correspond
 
 Roadmaps are covered by `timeline` periods (`start` + `end`); precise Gantt scheduling (dependencies, progress, resources) stays out of scope.
 
@@ -233,7 +235,7 @@ Explicit boundaries that protect focus:
 
 ## What's included
 
-- **10 diagram kinds** — `flow`, `tier`, `hierarchy`, `timeline`, `matrix`, `hub_spoke`, `venn`, `comparison`, `state`, `system` — with a semantic **view** layer on top.
+- **11 diagram kinds** — `flow`, `tier`, `hierarchy`, `timeline`, `matrix`, `hub_spoke`, `venn`, `comparison`, `state`, `system`, `stack` — with a semantic **view** layer on top.
 - **Semantic item attributes** — `emphasis` (importance) and `status` (`success`/`normal`/`warning`/`critical` health signal), declared as meaning, not styling. The `status` marker is dual-encoded by **color and shape** (circle/triangle/diamond) so it reads in monochrome and for colorblind readers.
 - **Theming** — 5 built-in themes (`default`, `monochrome`, `accessible`, `warm`, `dark`) plus user-defined TOML themes, and a transparent backdrop for diagrams that sit directly on the page (`--transparent`, `{ transparent: true }`). No visual styling in source files.
 - **TOML and JSON input** — write declarations in either; the engine auto-detects the format.
