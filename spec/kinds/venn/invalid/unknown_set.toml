@@ -1,0 +1,11 @@
+kind = "venn"
+
+[[sets]]
+label = "A"
+
+[[sets]]
+label = "B"
+
+[[intersections]]
+sets = ["A", "C"]
+label = "x"

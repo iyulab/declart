@@ -71,7 +71,7 @@ Works with any remark-based pipeline:
 
 ## Supported diagram kinds
 
-`flow` (process · cycle · funnel) · `tier` (pyramid) · `hierarchy` (org_chart · fishbone · mind_map · decision) · `matrix` · `hub_spoke` · `venn` · `timeline` (calendar · ordinal) · `comparison` · `state` · `system` · `stack`
+`flow` (process · cycle · funnel) · `tier` (pyramid) · `hierarchy` (org_chart · fishbone · mind_map · decision) · `matrix` · `hub_spoke` · `venn` (overlap · tradeoff) · `timeline` (calendar · ordinal) · `comparison` · `state` · `system` · `stack`
 
 ## License
 

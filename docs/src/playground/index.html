@@ -295,6 +295,7 @@
       <option value="matrix">Matrix — Eisenhower Matrix</option>
       <option value="hub_spoke">Hub-and-Spoke — Cloud Architecture</option>
       <option value="venn">Venn — Skills Overlap</option>
+      <option value="venn_tradeoff">Venn (tradeoff) — CAP Theorem</option>
       <option value="timeline">Timeline — Product Roadmap</option>
       <option value="timeline_ordinal">Timeline (ordinal) — Generations of Computers</option>
       <option value="comparison">Comparison — Framework Analysis</option>
@@ -702,6 +703,28 @@ label = "Engineering"
 [[intersections]]
 sets = ["Design", "Engineering"]
 label = "UX Engineering"
+`,
+
+  venn_tradeoff: `kind = "venn"
+view = "tradeoff"
+title = "CAP theorem"
+
+[[sets]]
+label = "Consistency"
+
+[[sets]]
+label = "Availability"
+
+[[sets]]
+label = "Partition tolerance"
+
+[[intersections]]
+sets = ["Consistency", "Partition tolerance"]
+label = "Refuse some requests"
+
+[[intersections]]
+sets = ["Availability", "Partition tolerance"]
+label = "Answer with older data"
 `,
 
   timeline: `kind = "timeline"

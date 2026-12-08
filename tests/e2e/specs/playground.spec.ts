@@ -82,6 +82,7 @@ test.describe('Playground — example selector (all examples)', () => {
     ['matrix',             'matrix'],
     ['hub_spoke',          'hub_spoke'],
     ['venn',               'venn'],
+    ['venn_tradeoff',      'venn/tradeoff'],
     ['timeline',           'timeline'],
     ['stack',              'stack'],
     ['timeline_ordinal',   'timeline/ordinal'],

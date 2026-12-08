@@ -65,7 +65,10 @@ fn fixture(kind: &str, view: Option<&str>) -> Value {
             json!({ "kind": kind, "x_axis": "X", "y_axis": "Y", "quadrants": labelled("L", 4) })
         }
         "hub_spoke" => json!({ "kind": kind, "center": "C", "spokes": labelled("L", 2) }),
-        "venn" => json!({ "kind": kind, "sets": labelled("L", 2) }),
+        "venn" => {
+            let n = if view == Some("tradeoff") { 3 } else { 2 };
+            json!({ "kind": kind, "sets": labelled("L", n) })
+        }
         "comparison" => {
             // The sample list of texts has two.
             json!({ "kind": kind, "columns": labelled("C", 2),
@@ -449,7 +452,29 @@ fn violations(kind: &str, view: Option<&str>) -> Vec<Vec<Mutation>> {
             vec![m(|v| v["items"][0]["actor"] = json!(""))],
             vec![m(|v| v["items"][1]["actor"] = json!("a"))],
         ],
-        ("flow", _) | ("tier", _) | ("hub_spoke", _) | ("venn", _) => vec![],
+        ("flow", _) | ("tier", _) | ("hub_spoke", _) => vec![],
+        ("venn", view) => {
+            let mut named = vec![
+                m(|v| v["intersections"] = json!([{ "sets": ["L0", "nope"], "label": "x" }])),
+                m(|v| v["intersections"] = json!([{ "sets": ["L0"], "label": "x" }])),
+                m(|v| v["intersections"] = json!([{ "sets": ["L0", "L0"], "label": "x" }])),
+            ];
+            if view == Some("tradeoff") {
+                named.push(m(|v| {
+                    v["intersections"] = json!([{ "sets": ["L0", "L1", "L2"], "label": "x" }])
+                }));
+            }
+            vec![
+                vec![m(|v| v["sets"][1]["label"] = json!("L0"))],
+                named,
+                vec![m(|v| {
+                    v["intersections"] = json!([
+                        { "sets": ["L0", "L1"], "label": "x" },
+                        { "sets": ["L1", "L0"], "label": "y" },
+                    ])
+                })],
+            ]
+        }
         ("hierarchy", Some("decision")) => vec![
             vec![m(|v| {
                 v["nodes"][2]["label"] = json!("L1");

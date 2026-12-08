@@ -26,7 +26,7 @@ Declart v0.16+ uses a two-level structure:
 | `timeline` | `calendar` (default), `ordinal` | `ordinal` when the order is known but not the dates |
 | `matrix` | — | No view field |
 | `hub_spoke` | — | No view field |
-| `venn` | — | No view field |
+| `venn` | `overlap`, `tradeoff` | `view` optional — `overlap` default |
 | `comparison` | — | No view field |
 | `state` | — | No view field. States + directed transitions |
 | `system` | — | No view field. Nodes in nested groups + labelled links. At most 16 nodes, 6 groups, 24 links |
@@ -268,6 +268,37 @@ label = "Backend"
 sets = ["Frontend", "Backend"]
 label = "TypeScript"
 ```
+
+---
+
+### Trade-off — Choose two of three
+
+**Prompt**: *"Create a Declart trade-off triangle for the CAP theorem. Use kind = 'venn' and view = 'tradeoff'."*
+
+```toml
+kind = "venn"
+view = "tradeoff"
+title = "CAP theorem"
+
+[[sets]]
+label = "Consistency"
+
+[[sets]]
+label = "Availability"
+
+[[sets]]
+label = "Partition tolerance"
+
+[[intersections]]
+sets = ["Consistency", "Partition tolerance"]
+label = "Refuse some requests"
+
+[[intersections]]
+sets = ["Availability", "Partition tolerance"]
+label = "Answer with older data"
+```
+
+> **Rule**: exactly 3 sets; each intersection names exactly 2 of them, and may be left out. For three things that are needed together use `hub_spoke`.
 
 ---
 
@@ -837,7 +868,8 @@ status = "normal"
 | Timeline dates | ISO 8601: `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` (must be a real calendar date) |
 | Timeline periods | `date` for a milestone, or `start` + `end` for a period (inclusive end) — not both |
 | Timeline `ordinal` | `date` is a name, used once; events are ordered as declared; `start` and `end` must name a declared `date` |
-| Venn sets | Only 2 or 3 sets supported |
+| Venn sets | Only 2 or 3 sets supported; exactly 3 in `tradeoff` |
+| Venn intersections | `sets` lists two or more different declared set labels; exactly two in `tradeoff`. One intersection per combination |
 | Comparison cells | Each row has `cells = [...]`, exactly one text per `[[columns]]` entry in that order; `""` for an empty cell |
 | State roles | At most one `role = "initial"`; multiple `"terminal"` allowed. `from`/`to` reference state `id` or `label` |
 

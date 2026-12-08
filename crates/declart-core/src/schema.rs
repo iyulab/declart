@@ -15,7 +15,7 @@ use crate::parse::{
     ORDINAL_MIN_DATES, QUADRANT_POSITIONS, STACK_MAX_LAYERS, STACK_MAX_STACKS, STACK_MIN_STACKS,
     STATE_MIN_STATES, STATE_ROLES, STATUSES, SWIMLANE_MIN_ACTORS, SYSTEM_MAX_GROUPS,
     SYSTEM_MAX_LINKS, SYSTEM_MAX_NODES, SYSTEM_MIN_NODES, SYSTEM_ROLES, TIMELINE_MIN_EVENTS,
-    TRANSITION_KINDS, VENN_MAX_SETS, VENN_MIN_SETS,
+    TRADEOFF_SETS, TRANSITION_KINDS, VENN_MAX_SETS, VENN_MIN_SETS,
 };
 use serde::Serialize;
 
@@ -115,6 +115,7 @@ pub fn schema(kind: &str, view: Option<&str>) -> Result<Schema, DeclartError> {
         "flow" => Some("process"),
         "tier" => Some("pyramid"),
         "timeline" => Some("calendar"),
+        "venn" => Some("overlap"),
         _ => None,
     };
     // What is read when no view is given: the default view where there is one.
@@ -154,7 +155,7 @@ pub fn schema(kind: &str, view: Option<&str>) -> Result<Schema, DeclartError> {
         "timeline" => timeline(&mut s, effective),
         "matrix" => matrix(&mut s),
         "hub_spoke" => hub_spoke(&mut s),
-        "venn" => venn(&mut s),
+        "venn" => venn(&mut s, effective),
         "comparison" => comparison(&mut s),
         "state" => state(&mut s),
         "system" => system(&mut s),
@@ -384,11 +385,17 @@ fn hub_spoke(s: &mut Schema) {
     ));
 }
 
-fn venn(s: &mut Schema) {
+fn venn(s: &mut Schema, view: Option<&str>) {
+    let tradeoff = view == Some("tradeoff");
+    let (min, max) = if tradeoff {
+        (TRADEOFF_SETS, TRADEOFF_SETS)
+    } else {
+        (VENN_MIN_SETS, VENN_MAX_SETS)
+    };
     s.collections.push(collection(
         "sets",
-        VENN_MIN_SETS,
-        Some(VENN_MAX_SETS),
+        min,
+        Some(max),
         vec![text("label", true, None)],
     ));
     s.collections.push(collection(
@@ -400,11 +407,26 @@ fn venn(s: &mut Schema) {
                 "sets",
                 FieldType::StringList,
                 true,
-                Some("the labels of the sets that overlap"),
+                Some(if tradeoff {
+                    "the labels of the two sets that go together"
+                } else {
+                    "the labels of the sets that overlap"
+                }),
             ),
             text("label", true, None),
         ],
     ));
+    s.rules.push("set labels are unique".to_string());
+    s.rules.push(
+        if tradeoff {
+            "an intersection names exactly two different sets, by label"
+        } else {
+            "an intersection names two or more different sets, by label"
+        }
+        .to_string(),
+    );
+    s.rules
+        .push("no two intersections name the same sets".to_string());
 }
 
 fn comparison(s: &mut Schema) {

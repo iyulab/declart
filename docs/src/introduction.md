@@ -71,7 +71,7 @@ let svg = render(&diagram, &DEFAULT_THEME)?;
 | `timeline` | `calendar` (default), `ordinal` |
 | `matrix` | — |
 | `hub_spoke` | — |
-| `venn` | — |
+| `venn` | `overlap` (default), `tradeoff` |
 | `comparison` | — |
 | `state` | — |
 | `system` | — |

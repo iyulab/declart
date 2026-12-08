@@ -21,11 +21,12 @@ pub(crate) mod swimlane;
 pub(crate) mod system;
 pub mod theme;
 pub(crate) mod timeline;
+pub(crate) mod tradeoff;
 pub(crate) mod venn;
 
 pub use theme::{Theme, ACCESSIBLE_THEME, DARK_THEME, DEFAULT_THEME, MONOCHROME_THEME, WARM_THEME};
 
-use crate::{DeclartError, Diagram};
+use crate::{model::VennView, DeclartError, Diagram};
 
 /// Renders `diagram` to an SVG string using the given `theme`.
 pub fn render(diagram: &Diagram, theme: &Theme) -> Result<String, DeclartError> {
@@ -45,7 +46,10 @@ pub fn render_opts(
         Diagram::Hierarchy(d) => flow::render_hierarchy(d, theme),
         Diagram::Matrix(d) => matrix::render(d, theme),
         Diagram::HubSpoke(d) => hub_spoke::render(d, theme),
-        Diagram::Venn(d) => venn::render(d, theme),
+        Diagram::Venn(d) => match d.view {
+            VennView::Overlap => venn::render(d, theme),
+            VennView::Tradeoff => tradeoff::render(d, theme),
+        },
         Diagram::Timeline(d) => timeline::render(d, theme),
         Diagram::Comparison(d) => comparison::render(d, theme),
         Diagram::State(d) => state::render(d, theme),
@@ -298,6 +302,33 @@ mod tests {
                 "[[events]]\ndate = \"2027-06-01\"\nlabel = \"The last milestone of them all\"\n";
             input += "[[events]]\nstart = \"2027-05-28\"\nend = \"2027-05-30\"\nlabel = \"Final acceptance audit\"\n";
             assert_text_is_clear(&format!("{gap_days} days apart"), &input);
+        }
+    }
+
+    #[test]
+    fn tradeoff_text_does_not_overlap_or_leave_the_canvas() {
+        let long = "what both of them give when the third is given up for good";
+        for sets in [
+            ["A", "B", "C"],
+            [
+                "Consistency of every read",
+                "가용성을 끝까지 지킨다",
+                "Partition tolerance",
+            ],
+        ] {
+            for label in ["x", "함께 고른 둘의 이름", long] {
+                for pairs in [vec![], vec![(1, 2)], vec![(0, 1), (0, 2), (1, 2)]] {
+                    let mut input =
+                        String::from("kind = \"venn\"\nview = \"tradeoff\"\ntitle = \"T\"\n");
+                    for set in sets {
+                        input += &format!("[[sets]]\nlabel = \"{set}\"\n");
+                    }
+                    for (a, b) in &pairs {
+                        input += &format!("[[intersections]]\nsets = [\"{}\", \"{}\"]\nlabel = \"{label} {a}{b}\"\n", sets[*a], sets[*b]);
+                    }
+                    assert_text_is_clear(&format!("{sets:?} {label} {pairs:?}"), &input);
+                }
+            }
         }
     }
 

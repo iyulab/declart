@@ -47,7 +47,7 @@ pub use model::{
     HierarchyDiagram, HierarchyNode, HierarchyView, HubSpokeDiagram, Item, ItemsDiagram,
     LinkDirection, LinkRelation, MatrixDiagram, Stack, StackDiagram, StackLayer, SystemDiagram,
     SystemGroup, SystemLink, SystemNode, SystemRole, TierDiagram, TierView, TimelineDiagram,
-    TimelineEvent, TimelineView, TimelineWhen, VennDiagram, VennIntersection, VennSet,
+    TimelineEvent, TimelineView, TimelineWhen, VennDiagram, VennIntersection, VennSet, VennView,
 };
 pub use parse::{parse, parse_auto, parse_json, views, KINDS};
 pub use render::{render, render_diagnosed, render_opts, ACCESSIBLE_THEME, WARM_THEME};

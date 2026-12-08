@@ -99,6 +99,7 @@ pub struct RawHubSpokeDiagram {
 #[serde(deny_unknown_fields)]
 pub struct RawVennDiagram {
     pub kind: String,
+    pub view: Option<String>,
     pub title: Option<String>,
     #[serde(default)]
     pub sets: Vec<RawVennSet>,

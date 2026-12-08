@@ -1,0 +1,11 @@
+kind = "venn"
+view = "tradeoff"
+
+[[sets]]
+label = "범위"
+
+[[sets]]
+label = "일정"
+
+[[sets]]
+label = "원가"

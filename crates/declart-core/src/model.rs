@@ -185,10 +185,20 @@ pub struct VennIntersection {
     pub label: String,
 }
 
+/// How the sets of a Venn diagram relate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VennView {
+    /// Things may belong to every set at once.
+    Overlap,
+    /// Three qualities of which any two can be had together, never all three.
+    Tradeoff,
+}
+
 /// Model for the Venn diagram kind (2–3 sets).
 #[derive(Debug, Clone)]
 pub struct VennDiagram {
     pub title: Option<String>,
+    pub view: VennView,
     pub sets: Vec<VennSet>,
     pub intersections: Vec<VennIntersection>,
 }

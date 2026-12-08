@@ -8,7 +8,7 @@ use crate::model::{
     LinkRelation, MatrixDiagram, Stack, StackDiagram, StackLayer, StateDiagram, StateNode,
     StateRole, StateTransition, Status, SystemDiagram, SystemGroup, SystemLink, SystemNode,
     SystemRole, TierDiagram, TierView, TimelineDiagram, TimelineEvent, TimelineView, TimelineWhen,
-    TransitionKind, VennDiagram, VennIntersection, VennSet,
+    TransitionKind, VennDiagram, VennIntersection, VennSet, VennView,
 };
 
 pub fn parse(input: &str) -> Result<Diagram, DeclartError> {
@@ -114,6 +114,7 @@ pub(crate) const FLOW_VIEWS: &[&str] = &["process", "cycle", "funnel", "swimlane
 pub(crate) const TIER_VIEWS: &[&str] = &["pyramid", "concentric"];
 pub(crate) const HIERARCHY_VIEWS: &[&str] = &["org_chart", "fishbone", "mind_map", "decision"];
 pub(crate) const TIMELINE_VIEWS: &[&str] = &["calendar", "ordinal"];
+pub(crate) const VENN_VIEWS: &[&str] = &["overlap", "tradeoff"];
 
 pub(crate) const CYCLE_MIN_ITEMS: usize = 2;
 pub(crate) const FUNNEL_MIN_ITEMS: usize = 2;
@@ -128,6 +129,7 @@ pub(crate) const MATRIX_QUADRANT_COUNT: usize = 4;
 pub(crate) const MAX_ITEMS_PER_QUADRANT: usize = 6;
 pub(crate) const VENN_MIN_SETS: usize = 2;
 pub(crate) const VENN_MAX_SETS: usize = 3;
+pub(crate) const TRADEOFF_SETS: usize = 3;
 pub(crate) const TIMELINE_MIN_EVENTS: usize = 2;
 pub(crate) const ORDINAL_MIN_DATES: usize = 2;
 pub(crate) const HUB_SPOKE_MIN_SPOKES: usize = 2;
@@ -146,7 +148,8 @@ pub fn views(kind: &str) -> Option<&'static [&'static str]> {
         "tier" => Some(TIER_VIEWS),
         "hierarchy" => Some(HIERARCHY_VIEWS),
         "timeline" => Some(TIMELINE_VIEWS),
-        "matrix" | "hub_spoke" | "venn" | "comparison" | "state" | "system" | "stack" => Some(&[]),
+        "venn" => Some(VENN_VIEWS),
+        "matrix" | "hub_spoke" | "comparison" | "state" | "system" | "stack" => Some(&[]),
         _ => None,
     }
 }
@@ -773,6 +776,19 @@ fn validate_venn(raw: raw::RawVennDiagram) -> Result<Diagram, DeclartError> {
             hint: format!("Venn diagrams require exactly {VENN_MIN_SETS} or {VENN_MAX_SETS} sets"),
         });
     }
+    let (_, view) = checked_view("venn", raw.view.as_deref())?;
+    let view = match view {
+        Some("tradeoff") => VennView::Tradeoff,
+        _ => VennView::Overlap,
+    };
+    if view == VennView::Tradeoff && n != TRADEOFF_SETS {
+        return Err(DeclartError::InvalidValue {
+            field: "sets".to_string(),
+            value: format!("{n} sets"),
+            hint: format!("the tradeoff view takes exactly {TRADEOFF_SETS} sets: any two can be had together, never all three"),
+        });
+    }
+    check_intersections(&raw, view)?;
     let sets = raw
         .sets
         .into_iter()
@@ -788,9 +804,75 @@ fn validate_venn(raw: raw::RawVennDiagram) -> Result<Diagram, DeclartError> {
         .collect();
     Ok(Diagram::Venn(VennDiagram {
         title: raw.title,
+        view,
         sets,
         intersections,
     }))
+}
+
+/// Every intersection names a region of the picture, and no two name the same one.
+fn check_intersections(raw: &raw::RawVennDiagram, view: VennView) -> Result<(), DeclartError> {
+    let invalid = |field: &str, value: String, hint: String| {
+        Err(DeclartError::InvalidValue {
+            field: field.to_string(),
+            value,
+            hint,
+        })
+    };
+    let names: Vec<&str> = raw.sets.iter().map(|s| s.label.as_str()).collect();
+    if let Some(i) = (1..names.len()).find(|&i| names[..i].contains(&names[i])) {
+        return invalid(
+            "label",
+            names[i].to_string(),
+            "two sets have this label, and an intersection names its sets by label".to_string(),
+        );
+    }
+    let mut regions: Vec<Vec<usize>> = Vec::new();
+    for intersection in &raw.intersections {
+        let label = &intersection.label;
+        let mut region = Vec::new();
+        for set in &intersection.sets {
+            match names.iter().position(|n| n == set) {
+                Some(i) => region.push(i),
+                None => {
+                    return invalid(
+                        "sets",
+                        set.clone(),
+                        format!(
+                            "the intersection \"{label}\" names a set that is not declared. The sets are: {}",
+                            names.join(", ")
+                        ),
+                    )
+                }
+            }
+        }
+        region.sort_unstable();
+        region.dedup();
+        let named = intersection.sets.join(", ");
+        if region.len() < 2 || region.len() != intersection.sets.len() {
+            return invalid(
+                "sets",
+                named,
+                format!("the intersection \"{label}\" must name two or more different sets"),
+            );
+        }
+        if view == VennView::Tradeoff && region.len() != 2 {
+            return invalid(
+                "sets",
+                named,
+                format!("in the tradeoff view all three cannot be had together, so \"{label}\" must name two sets. Where they can, use the overlap view"),
+            );
+        }
+        if regions.contains(&region) {
+            return invalid(
+                "sets",
+                named,
+                format!("\"{label}\" is the second intersection of these sets. Put both texts in one label"),
+            );
+        }
+        regions.push(region);
+    }
+    Ok(())
 }
 
 fn validate_timeline(raw: raw::RawTimelineDiagram) -> Result<Diagram, DeclartError> {

@@ -297,10 +297,15 @@ fn sets(view: &str, labels: &[String]) -> String {
 fn intersection(view: &str, labels: &[String]) -> String {
     let mut s = header("venn", view);
     s.push_str("[[sets]]\nlabel = \"One\"\n[[sets]]\nlabel = \"Two\"\n");
-    s.push_str(&format!(
-        "[[intersections]]\nsets = [\"One\", \"Two\"]\nlabel = \"{}\"\n",
-        labels[0]
-    ));
+    if view == "tradeoff" {
+        s.push_str("[[sets]]\nlabel = \"Three\"\n");
+    }
+    let pairs = [("One", "Two"), ("One", "Three"), ("Two", "Three")];
+    for (label, (a, b)) in labels.iter().zip(pairs) {
+        s.push_str(&format!(
+            "[[intersections]]\nsets = [\"{a}\", \"{b}\"]\nlabel = \"{label}\"\n"
+        ));
+    }
     s
 }
 
@@ -463,6 +468,10 @@ fn slots(kind: &str, view: &str) -> Vec<Slot> {
         "hub_spoke" => vec![
             slot("center", 1, "3 spokes", center),
             slot("spokes[].label", 3, "3 spokes", spokes),
+        ],
+        "venn" if view == "tradeoff" => vec![
+            slot("sets[].label", 3, "3 sets", sets),
+            slot("intersections[].label", 3, "3 sets", intersection),
         ],
         "venn" => vec![
             slot("sets[].label", 2, "2 sets", sets),

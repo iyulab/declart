@@ -3,7 +3,7 @@
 
 use crate::model::{
     Diagram, FlowView, HierarchyDiagram, HierarchyNode, HierarchyView, LinkDirection, LinkRelation,
-    StackLayer, StateRole, TierView, TimelineWhen, TransitionKind,
+    StackLayer, StateRole, TierView, TimelineWhen, TransitionKind, VennView,
 };
 
 /// A short accessible name for `diagram`: its declared `title`, or its kind and view
@@ -26,7 +26,10 @@ pub fn accessible_name(diagram: &Diagram) -> String {
         Diagram::Hierarchy(_) => "Hierarchy",
         Diagram::Matrix(_) => "Matrix",
         Diagram::HubSpoke(_) => "Hub and spoke",
-        Diagram::Venn(_) => "Venn",
+        Diagram::Venn(d) => match d.view {
+            VennView::Overlap => "Venn",
+            VennView::Tradeoff => "Trade-off",
+        },
         Diagram::Timeline(_) => "Timeline",
         Diagram::Comparison(_) => "Comparison",
         Diagram::State(_) => "State",
@@ -116,9 +119,12 @@ pub fn describe(diagram: &Diagram) -> String {
         }
         Diagram::Venn(d) => {
             let sets: Vec<&str> = d.sets.iter().map(|s| s.label.as_str()).collect();
-            let mut text = format!("Venn of {}", sets.join(", "));
+            let (mut text, joined) = match d.view {
+                VennView::Overlap => (format!("Venn of {}", sets.join(", ")), " overlap"),
+                VennView::Tradeoff => (format!("Two of three: {}", sets.join(", ")), ""),
+            };
             for i in &d.intersections {
-                text.push_str(&format!("; {} overlap: {}", i.sets.join(" and "), i.label));
+                text.push_str(&format!("; {}{joined}: {}", i.sets.join(" and "), i.label));
             }
             text
         }
@@ -374,6 +380,12 @@ mod tests {
     fn hierarchy_keeps_a_child_that_names_its_parent_by_label_when_the_parent_has_an_id() {
         let d = parse("kind = \"hierarchy\"\n[[nodes]]\nid = \"r\"\nlabel = \"CEO\"\n[[nodes]]\nlabel = \"CTO\"\nparent = \"CEO\"\n[[nodes]]\nlabel = \"CFO\"\nparent = \"r\"").unwrap();
         assert_eq!(describe(&d), "Hierarchy: CEO (CTO, CFO).");
+    }
+
+    #[test]
+    fn tradeoff_says_that_only_two_go_together() {
+        let d = parse("kind = \"venn\"\nview = \"tradeoff\"\nsets = [{label=\"C\"},{label=\"A\"},{label=\"P\"}]\nintersections = [{sets=[\"C\",\"P\"],label=\"HBase\"}]").unwrap();
+        assert_eq!(describe(&d), "Two of three: C, A, P; C and P: HBase.");
     }
 
     #[test]

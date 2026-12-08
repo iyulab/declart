@@ -160,7 +160,7 @@ The test: *"What is the relationship between these items?"* If the answer change
 | `timeline` | Temporal position | Do items come before and after one another in time (milestones, periods, stages)? |
 | `matrix` | Two-axis position | Are items placed in a 2×2 grid? |
 | `hub_spoke` | Radial connection | Do items radiate from a center? |
-| `venn` | Set intersection | Are items overlapping groups? |
+| `venn` | Set intersection | Are items overlapping groups, or three of which only two go together? |
 | `comparison` | Criteria evaluation | Is it a table — items against criteria, options or points in time? |
 | `state` | Named lifecycle | Do items move between named states? |
 | `system` | Bounded components and links | Are components grouped in boundaries or linked beyond a tree? |
@@ -198,7 +198,7 @@ Anchored on the categories PowerPoint SmartArt established, prioritizing what ex
 - **Hierarchy** (`kind = "hierarchy"`) — org charts, fishbone cause-and-effect, mind maps, decision trees; views: `org_chart`, `fishbone`, `mind_map`, `decision`
 - **Matrix** (`kind = "matrix"`) — 2×2 grids with two axes; optional item classification into quadrants (BCG growth-share, Gartner Magic Quadrant)
 - **Hub-and-Spoke** (`kind = "hub_spoke"`) — radial connections from a center
-- **Venn** (`kind = "venn"`) — overlapping set intersections
+- **Venn** (`kind = "venn"`) — overlapping set intersections, choose-two-of-three trade-offs; views: `overlap`, `tradeoff`
 - **Timeline** (`kind = "timeline"`) — milestones and periods, by date or in order only (qualitative roadmaps, generations); views: `calendar`, `ordinal`
 - **Comparison** (`kind = "comparison"`) — item × criteria evaluation table
 - **State** (`kind = "state"`) — system lifecycle as named states and directed transitions
