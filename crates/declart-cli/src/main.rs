@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use declart_core::render::Theme;
 use declart_core::{Diagram, HierarchyView};
 use std::fs;
@@ -35,9 +35,9 @@ enum Commands {
         /// Leave the backdrop unpainted so the page shows through
         #[arg(long)]
         transparent: bool,
-        /// Output format [svg, png]
-        #[arg(long, default_value = "svg")]
-        format: String,
+        /// Output format [default: the extension of --output, else svg]
+        #[arg(long)]
+        format: Option<Format>,
         /// Write output to stdout instead of file
         #[arg(long)]
         stdout: bool,
@@ -90,10 +90,43 @@ enum Commands {
         /// Leave the backdrop unpainted so the page shows through
         #[arg(long)]
         transparent: bool,
-        /// Output format [svg, png]
-        #[arg(long, default_value = "svg")]
-        format: String,
+        /// Output format [default: the extension of --output, else svg]
+        #[arg(long)]
+        format: Option<Format>,
     },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum Format {
+    Svg,
+    Png,
+}
+
+impl Format {
+    fn extension(self) -> &'static str {
+        match self {
+            Format::Svg => "svg",
+            Format::Png => "png",
+        }
+    }
+
+    /// The format to write: the one asked for, else the one the output file's extension names,
+    /// else SVG. Asking for one and naming the file after the other is an error — the file would
+    /// hold something its name denies.
+    fn resolve(asked: Option<Format>, output: Option<&Path>) -> Result<Format> {
+        let named = output
+            .and_then(Path::extension)
+            .and_then(|ext| Format::from_str(&ext.to_string_lossy(), true).ok());
+        match (asked, named, output) {
+            (Some(asked), Some(named), Some(output)) if asked != named => anyhow::bail!(
+                "`--format {}` does not match the output file {}\n  = hint: Leave out `--format` to write what the extension says, or name the file `.{}`",
+                asked.extension(),
+                output.display(),
+                asked.extension()
+            ),
+            _ => Ok(asked.or(named).unwrap_or(Format::Svg)),
+        }
+    }
 }
 
 fn main() {
@@ -117,6 +150,8 @@ fn run() -> Result<()> {
             stdout,
             strict,
         } => {
+            // Nothing is written to `--output` with `--stdout`, so its name says nothing.
+            let format = Format::resolve(format, output.as_deref().filter(|_| !stdout))?;
             let theme = resolve_theme(&theme_name, transparent)?;
             let content = fs::read_to_string(&input)
                 .with_context(|| format!("failed to read {}", input.display()))?;
@@ -126,12 +161,11 @@ fn run() -> Result<()> {
             if strict {
                 require_labels_fit(&diagram, &theme, &input)?;
             }
-            let bytes = render_to_bytes(&diagram, &theme, width, &format)?;
+            let bytes = render_to_bytes(&diagram, &theme, width, format)?;
             if stdout {
                 std::io::stdout().write_all(&bytes)?;
             } else {
-                let ext = if format == "png" { "png" } else { "svg" };
-                let out_path = output.unwrap_or_else(|| input.with_extension(ext));
+                let out_path = output.unwrap_or_else(|| input.with_extension(format.extension()));
                 fs::write(&out_path, &bytes)
                     .with_context(|| format!("failed to write {}", out_path.display()))?;
             }
@@ -190,12 +224,12 @@ fn run() -> Result<()> {
             transparent,
             format,
         } => {
+            let format = Format::resolve(format, output.as_deref())?;
             let theme = resolve_theme(&theme_name, transparent)?;
-            let ext = if format == "png" { "png" } else { "svg" };
-            let out_path = output.unwrap_or_else(|| input.with_extension(ext));
+            let out_path = output.unwrap_or_else(|| input.with_extension(format.extension()));
 
             // Initial render
-            render_bytes(&input, &theme, width, &format).and_then(|bytes| {
+            render_bytes(&input, &theme, width, format).and_then(|bytes| {
                 fs::write(&out_path, &bytes)
                     .with_context(|| format!("failed to write {}", out_path.display()))
             })?;
@@ -224,7 +258,7 @@ fn run() -> Result<()> {
                         while rx.try_recv().is_ok() {}
 
                         eprint!("[declart] rebuilding ...");
-                        match render_bytes(&input, &theme, width, &format).and_then(|bytes| {
+                        match render_bytes(&input, &theme, width, format).and_then(|bytes| {
                             fs::write(&out_path, &bytes)
                                 .with_context(|| format!("failed to write {}", out_path.display()))
                         }) {
@@ -270,20 +304,21 @@ fn render_to_bytes(
     diagram: &Diagram,
     theme: &Theme,
     width: Option<u32>,
-    format: &str,
+    format: Format,
 ) -> Result<Vec<u8>> {
     let svg = declart_core::render_opts(diagram, theme, width)?;
     match format {
-        "svg" => Ok(svg.into_bytes()),
-        "png" => svg_to_png(&svg),
-        other => anyhow::bail!(
-            "unknown format `{}`\n  = hint: Available formats: svg, png",
-            other
-        ),
+        Format::Svg => Ok(svg.into_bytes()),
+        Format::Png => svg_to_png(&svg),
     }
 }
 
-fn render_bytes(input: &Path, theme: &Theme, width: Option<u32>, format: &str) -> Result<Vec<u8>> {
+fn render_bytes(
+    input: &Path,
+    theme: &Theme,
+    width: Option<u32>,
+    format: Format,
+) -> Result<Vec<u8>> {
     let content =
         fs::read_to_string(input).with_context(|| format!("failed to read {}", input.display()))?;
     let model = declart_core::parse_auto(&content)
