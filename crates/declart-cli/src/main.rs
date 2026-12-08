@@ -55,7 +55,7 @@ enum Commands {
     },
     /// Show how long a label can be in each place it goes in a diagram kind
     Limits {
-        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state, system, stack
+        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state, system, stack, fields
         kind: String,
         /// View of the kind [default: the kind's first view]
         #[arg(long)]
@@ -63,7 +63,7 @@ enum Commands {
     },
     /// Show what a declaration of a diagram kind may contain: fields, values, counts and rules
     Schema {
-        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state, system, stack
+        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state, system, stack, fields
         kind: String,
         /// View of the kind [default: what a declaration without `view` is read as]
         #[arg(long)]
@@ -71,7 +71,7 @@ enum Commands {
     },
     /// Print a starter TOML declaration for a diagram kind
     Init {
-        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state, system, stack
+        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state, system, stack, fields
         kind: String,
     },
     /// Watch a file and re-render on every change
@@ -709,6 +709,31 @@ from = "api"
 to = "queue"
 label = "jobs"
 relation = "indirect"
+"#,
+        ),
+        "fields" => Some(
+            r#"kind = "fields"
+title = "My Message"
+word = 32
+
+[[fields]]
+label = "Version"
+length = 8
+
+[[fields]]
+label = "Type"
+length = 8
+
+[[fields]]
+label = "Size"
+length = 16
+
+[[fields]]
+label = "Sender"
+length = 32
+
+[[fields]]
+label = "Content"
 "#,
         ),
         "stack" => Some(

@@ -277,6 +277,25 @@ pub struct RawSystemLink {
     pub relation: Option<String>,
 }
 
+/// Raw representation for the fields kind.
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RawFieldsDiagram {
+    pub kind: String,
+    pub title: Option<String>,
+    pub word: Option<i64>,
+    #[serde(default)]
+    pub fields: Vec<RawFieldsPart>,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RawFieldsPart {
+    pub label: String,
+    pub length: Option<i64>,
+    pub emphasis: Option<String>,
+}
+
 /// Raw representation for the stack kind.
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]

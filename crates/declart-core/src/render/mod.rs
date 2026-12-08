@@ -2,6 +2,7 @@ pub(crate) mod comparison;
 pub(crate) mod concentric;
 pub(crate) mod cycle;
 pub(crate) mod decision;
+pub(crate) mod fields;
 pub(crate) mod fishbone;
 pub(crate) mod flow;
 pub(crate) mod font;
@@ -55,6 +56,7 @@ pub fn render_opts(
         Diagram::State(d) => state::render(d, theme),
         Diagram::System(d) => system::render(d, theme),
         Diagram::Stack(d) => stack::render(d, theme),
+        Diagram::Fields(d) => fields::render(d, theme),
     };
     let svg = with_text_equivalent(svg, diagram);
     if let Some(w) = width {
@@ -302,6 +304,24 @@ mod tests {
                 "[[events]]\ndate = \"2027-06-01\"\nlabel = \"The last milestone of them all\"\n";
             input += "[[events]]\nstart = \"2027-05-28\"\nend = \"2027-05-30\"\nlabel = \"Final acceptance audit\"\n";
             assert_text_is_clear(&format!("{gap_days} days apart"), &input);
+        }
+    }
+
+    #[test]
+    fn fields_text_does_not_overlap_or_leave_the_canvas() {
+        for name in ["F", "Urgent pointer", "흐름 레이블", "Identification"] {
+            for (word, lengths) in [
+                ("", vec![1, 11, 52]),
+                ("", vec![1; 24]),
+                ("word = 32", [vec![1; 8], vec![8, 16, 128]].concat()),
+                ("word = 64", [vec![1; 4], vec![60, 4, 60]].concat()),
+            ] {
+                let mut input = format!("kind = \"fields\"\ntitle = \"T\"\n{word}\n");
+                for (i, n) in lengths.iter().enumerate() {
+                    input += &format!("[[fields]]\nlabel = \"{name} {i}\"\nlength = {n}\n");
+                }
+                assert_text_is_clear(&format!("{name} {word} {lengths:?}"), &input);
+            }
         }
     }
 

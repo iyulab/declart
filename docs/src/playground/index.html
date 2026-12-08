@@ -302,6 +302,7 @@
       <option value="flow_swimlane">Flow (swimlane) — Order Processing</option>
       <option value="state">State — Order Lifecycle</option>
       <option value="stack">Stack — OSI and TCP/IP</option>
+      <option value="fields">Fields — IPv6 Header</option>
       <option value="system">System — Zero Trust Architecture</option>
       <option value="flow_status">Flow (status) — Release Pipeline Health</option>
       <option value="matrix_items">Matrix (items) — BCG Growth-Share</option>
@@ -865,6 +866,43 @@ from = "idle"
 to = "cancelled"
 trigger = "Payment Failed"
 type = "exception"
+`,
+
+  fields: `kind = "fields"
+title = "IPv6 header (bits)"
+word = 32
+
+[[fields]]
+label = "Version"
+length = 4
+
+[[fields]]
+label = "Traffic class"
+length = 8
+
+[[fields]]
+label = "Flow label"
+length = 20
+
+[[fields]]
+label = "Payload length"
+length = 16
+
+[[fields]]
+label = "Next header"
+length = 8
+
+[[fields]]
+label = "Hop limit"
+length = 8
+
+[[fields]]
+label = "Source address"
+length = 128
+
+[[fields]]
+label = "Destination address"
+length = 128
 `,
 
   stack: `kind = "stack"

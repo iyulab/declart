@@ -325,6 +325,24 @@ pub struct StackLayer {
     pub covers: Option<std::ops::Range<usize>>,
 }
 
+/// One part of what a [`FieldsDiagram`] divides. Only the last part may lack a `length` that the
+/// others have: its length is open.
+#[derive(Debug, Clone)]
+pub struct FieldsPart {
+    pub label: String,
+    pub length: Option<u64>,
+    pub emphasis: Option<Emphasis>,
+}
+
+/// Model for the Fields kind — one thing divided without gaps into parts, in order: a packet
+/// header, an instruction, an address. `word` is the length of a row.
+#[derive(Debug, Clone)]
+pub struct FieldsDiagram {
+    pub title: Option<String>,
+    pub word: Option<u64>,
+    pub fields: Vec<FieldsPart>,
+}
+
 /// Model for the Stack kind — two or three stacks of layers, compared side by side.
 #[derive(Debug, Clone)]
 pub struct StackDiagram {
@@ -466,6 +484,7 @@ pub enum Diagram {
     State(StateDiagram),
     System(SystemDiagram),
     Stack(StackDiagram),
+    Fields(FieldsDiagram),
 }
 
 #[cfg(test)]

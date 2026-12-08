@@ -43,11 +43,12 @@ pub use diagnostic::{Diagnostic, DiagnosticCode};
 pub use error::DeclartError;
 pub use limits::{limits, Capacity, SlotLimit, MAX_PROBED};
 pub use model::{
-    ComparisonColumn, ComparisonDiagram, ComparisonRow, Diagram, Emphasis, FlowDiagram, FlowView,
-    HierarchyDiagram, HierarchyNode, HierarchyView, HubSpokeDiagram, Item, ItemsDiagram,
-    LinkDirection, LinkRelation, MatrixDiagram, Stack, StackDiagram, StackLayer, SystemDiagram,
-    SystemGroup, SystemLink, SystemNode, SystemRole, TierDiagram, TierView, TimelineDiagram,
-    TimelineEvent, TimelineView, TimelineWhen, VennDiagram, VennIntersection, VennSet, VennView,
+    ComparisonColumn, ComparisonDiagram, ComparisonRow, Diagram, Emphasis, FieldsDiagram,
+    FieldsPart, FlowDiagram, FlowView, HierarchyDiagram, HierarchyNode, HierarchyView,
+    HubSpokeDiagram, Item, ItemsDiagram, LinkDirection, LinkRelation, MatrixDiagram, Stack,
+    StackDiagram, StackLayer, SystemDiagram, SystemGroup, SystemLink, SystemNode, SystemRole,
+    TierDiagram, TierView, TimelineDiagram, TimelineEvent, TimelineView, TimelineWhen, VennDiagram,
+    VennIntersection, VennSet, VennView,
 };
 pub use parse::{parse, parse_auto, parse_json, views, KINDS};
 pub use render::{render, render_diagnosed, render_opts, ACCESSIBLE_THEME, WARM_THEME};

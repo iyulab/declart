@@ -6,7 +6,7 @@ Rules that apply to every Declart declaration file.
 
 | Field | Type   | Description                          |
 |-------|--------|--------------------------------------|
-| kind  | string | One of: `flow`, `tier`, `hierarchy`, `timeline`, `matrix`, `hub_spoke`, `venn`, `comparison`, `state`, `system`, `stack` |
+| kind  | string | One of: `flow`, `tier`, `hierarchy`, `timeline`, `matrix`, `hub_spoke`, `venn`, `comparison`, `state`, `system`, `stack`, `fields` |
 
 ## Optional fields
 
@@ -18,7 +18,7 @@ Rules that apply to every Declart declaration file.
 ## Item arrays
 
 - Items are declared as `[[items]]` TOML array-of-tables.
-- At least one item is required for `flow` and `tier`. The `matrix` kind uses `[[quadrants]]`; `hierarchy` uses `[[nodes]]`; `timeline` uses `[[events]]`; `hub_spoke` uses `[[spokes]]`; `venn` uses `[[sets]]`; `comparison` uses `[[columns]]` and `[[rows]]`; `stack` uses `[[stacks]]` and `[[layers]]`.
+- At least one item is required for `flow` and `tier`. The `matrix` kind uses `[[quadrants]]`; `hierarchy` uses `[[nodes]]`; `timeline` uses `[[events]]`; `hub_spoke` uses `[[spokes]]`; `venn` uses `[[sets]]`; `comparison` uses `[[columns]]` and `[[rows]]`; `stack` uses `[[stacks]]` and `[[layers]]`; `fields` uses `[[fields]]`.
 - Item order in the file is rendering order.
 
 ## Forbidden fields

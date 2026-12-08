@@ -85,6 +85,7 @@ test.describe('Playground — example selector (all examples)', () => {
     ['venn_tradeoff',      'venn/tradeoff'],
     ['timeline',           'timeline'],
     ['stack',              'stack'],
+    ['fields',             'fields'],
     ['timeline_ordinal',   'timeline/ordinal'],
     ['comparison',         'comparison'],
     ['flow_swimlane',      'flow/swimlane'],

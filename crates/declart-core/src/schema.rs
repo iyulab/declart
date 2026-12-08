@@ -9,13 +9,14 @@
 use crate::error::DeclartError;
 use crate::parse::{
     checked_view, names, COMPARISON_MAX_COLUMNS, COMPARISON_MAX_ROWS, CYCLE_MIN_ITEMS,
-    DECISION_MAX_NODES, DECISION_MIN_NODES, EMPHASES, FISHBONE_MAX_CATEGORIES,
-    FISHBONE_MIN_CATEGORIES, FUNNEL_MAX_ITEMS, FUNNEL_MIN_ITEMS, HUB_SPOKE_MIN_SPOKES, KINDS,
-    LINK_DIRECTIONS, LINK_RELATIONS, MATRIX_QUADRANT_COUNT, MAX_ITEMS_PER_QUADRANT,
-    ORDINAL_MIN_DATES, QUADRANT_POSITIONS, STACK_MAX_LAYERS, STACK_MAX_STACKS, STACK_MIN_STACKS,
-    STATE_MIN_STATES, STATE_ROLES, STATUSES, SWIMLANE_MIN_ACTORS, SYSTEM_MAX_GROUPS,
-    SYSTEM_MAX_LINKS, SYSTEM_MAX_NODES, SYSTEM_MIN_NODES, SYSTEM_ROLES, TIMELINE_MIN_EVENTS,
-    TRADEOFF_SETS, TRANSITION_KINDS, VENN_MAX_SETS, VENN_MIN_SETS,
+    DECISION_MAX_NODES, DECISION_MIN_NODES, EMPHASES, FIELDS_MAX_FIELDS, FIELDS_MAX_ROWS,
+    FIELDS_MIN_FIELDS, FISHBONE_MAX_CATEGORIES, FISHBONE_MIN_CATEGORIES, FUNNEL_MAX_ITEMS,
+    FUNNEL_MIN_ITEMS, HUB_SPOKE_MIN_SPOKES, KINDS, LINK_DIRECTIONS, LINK_RELATIONS,
+    MATRIX_QUADRANT_COUNT, MAX_ITEMS_PER_QUADRANT, ORDINAL_MIN_DATES, QUADRANT_POSITIONS,
+    STACK_MAX_LAYERS, STACK_MAX_STACKS, STACK_MIN_STACKS, STATE_MIN_STATES, STATE_ROLES, STATUSES,
+    SWIMLANE_MIN_ACTORS, SYSTEM_MAX_GROUPS, SYSTEM_MAX_LINKS, SYSTEM_MAX_NODES, SYSTEM_MIN_NODES,
+    SYSTEM_ROLES, TIMELINE_MIN_EVENTS, TRADEOFF_SETS, TRANSITION_KINDS, VENN_MAX_SETS,
+    VENN_MIN_SETS,
 };
 use serde::Serialize;
 
@@ -37,6 +38,9 @@ pub enum FieldType {
     /// A list of texts.
     #[serde(rename = "string[]")]
     StringList,
+    /// A whole number, 1 or more.
+    #[serde(rename = "integer")]
+    Integer,
 }
 
 impl FieldType {
@@ -48,6 +52,7 @@ impl FieldType {
             FieldType::Date => "date",
             FieldType::Reference => "reference",
             FieldType::StringList => "string[]",
+            FieldType::Integer => "integer",
         }
     }
 }
@@ -160,6 +165,7 @@ pub fn schema(kind: &str, view: Option<&str>) -> Result<Schema, DeclartError> {
         "state" => state(&mut s),
         "system" => system(&mut s),
         "stack" => stack(&mut s),
+        "fields" => fields_kind(&mut s),
         _ => unreachable!("every kind in KINDS is handled"),
     }
     Ok(s)
@@ -454,6 +460,38 @@ fn comparison(s: &mut Schema) {
     ));
     s.rules
         .push("every row has exactly as many `cells` as there are columns".to_string());
+}
+
+fn fields_kind(s: &mut Schema) {
+    s.fields.push(typed(
+        "word",
+        FieldType::Integer,
+        false,
+        Some("the length of a row; without it all fields stand in one row"),
+    ));
+    s.collections.push(collection(
+        "fields",
+        FIELDS_MIN_FIELDS,
+        Some(FIELDS_MAX_FIELDS),
+        vec![
+            text("label", true, None),
+            typed(
+                "length",
+                FieldType::Integer,
+                false,
+                Some("how much of the whole the field takes, in any one unit"),
+            ),
+            choice("emphasis", names(EMPHASES), false),
+        ],
+    ));
+    s.rules
+        .push("`length` and `word` are 1 or more".to_string());
+    s.rules.push("`length` is on every field or on none; when the others have it the last may lack it (an open length)".to_string());
+    s.rules
+        .push("`word` is given only when the fields have a `length`".to_string());
+    s.rules.push("with `word`, a field ends inside its row, or starts a row and fills whole rows; no row is left short, and a field with an open length takes a row of its own".to_string());
+    s.rules
+        .push(format!("`word` makes at most {FIELDS_MAX_ROWS} rows"));
 }
 
 fn stack(s: &mut Schema) {

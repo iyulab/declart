@@ -74,6 +74,7 @@ fn fixture(kind: &str, view: Option<&str>) -> Value {
             json!({ "kind": kind, "columns": labelled("C", 2),
                 "rows": [{ "label": "R0", "cells": ["a", "b"] }] })
         }
+        "fields" => json!({ "kind": kind, "fields": labelled("L", 2) }),
         "stack" => json!({ "kind": kind, "stacks": labelled("L", 2), "layers": [
             { "stack": "L0", "label": "L0" },
             { "stack": "L1", "label": "L1" },
@@ -105,6 +106,7 @@ fn sample(f: &Field) -> Value {
         FieldType::Enum => json!(f.values[0]),
         FieldType::Date => json!("2024-01-01"),
         FieldType::StringList => json!(["L0", "L1"]),
+        FieldType::Integer => json!(1),
     }
 }
 
@@ -218,6 +220,7 @@ fn belongs_to_a_rule(kind: &str, collection: &str, field: &str) -> bool {
             | ("hierarchy", "nodes", "parent" | "answer")
             | ("matrix", "quadrants", "position")
             | ("stack", "layers", "covers")
+            | ("fields", "fields", "length")
             | ("system", "groups", "parent")
             | ("system", "nodes", "group")
     )
@@ -263,7 +266,8 @@ fn an_optional_field_is_accepted_and_a_listed_value_is_too() {
             }
         }
         for f in s.fields.iter().filter(|f| !f.required) {
-            if matches!(f.name, "view") {
+            // `word` needs lengths, which is a rule.
+            if matches!(f.name, "view" | "word") {
                 continue;
             }
             let samples: Vec<Value> = match f.ty {
@@ -629,6 +633,31 @@ fn violations(kind: &str, view: Option<&str>) -> Vec<Vec<Mutation>> {
             m(|v| v["rows"][0]["cells"] = json!(["a"])),
             m(|v| v["rows"][0]["cells"] = json!(["a", "b", "c"])),
         ]],
+        ("fields", _) => {
+            fn set(v: &mut Value, word: Value, lengths: &[Value]) {
+                v["word"] = word;
+                v["fields"] = lengths
+                    .iter()
+                    .map(|n| json!({ "label": "x", "length": n }))
+                    .collect();
+            }
+            vec![
+                vec![
+                    m(|v| set(v, json!(0), &[json!(1), json!(1)])),
+                    m(|v| set(v, Value::Null, &[json!(0), json!(1)])),
+                    m(|v| set(v, Value::Null, &[json!(-1), json!(1)])),
+                ],
+                vec![m(|v| set(v, Value::Null, &[Value::Null, json!(1)]))],
+                vec![m(|v| v["word"] = json!(8))],
+                vec![
+                    m(|v| set(v, json!(8), &[json!(6), json!(4)])),
+                    m(|v| set(v, json!(8), &[json!(12), json!(4)])),
+                    m(|v| set(v, json!(8), &[json!(4), json!(2)])),
+                    m(|v| set(v, json!(8), &[json!(4), Value::Null])),
+                ],
+                vec![m(|v| set(v, json!(8), &[json!(8), json!(128)]))],
+            ]
+        }
         ("stack", _) => {
             fn cover(v: &mut Value, of: &[&[&str]]) {
                 v["layers"] = json!([

@@ -1,0 +1,10 @@
+kind = "fields"
+word = 32
+
+[[fields]]
+label = "A"
+length = 48
+
+[[fields]]
+label = "B"
+length = 16

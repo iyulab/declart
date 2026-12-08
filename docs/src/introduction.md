@@ -76,6 +76,7 @@ let svg = render(&diagram, &DEFAULT_THEME)?;
 | `state` | — |
 | `system` | — |
 | `stack` | — |
+| `fields` | — |
 
 ## Semantic item attributes
 

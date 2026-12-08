@@ -321,6 +321,16 @@ fn comparison(view: &str, columns: &[String], rows: &[String], cells: &[String])
     s
 }
 
+/// Rows of two fields, each half a row.
+fn fields(view: &str, labels: &[String]) -> String {
+    let mut s = header("fields", view);
+    s.push_str("word = 32\n");
+    for label in labels {
+        s.push_str(&format!("[[fields]]\nlabel = \"{label}\"\nlength = 16\n"));
+    }
+    s
+}
+
 /// Two stacks, the layers shared out between them.
 fn stack(view: &str, stacks: &[String], layers: &[String]) -> String {
     let mut s = header("stack", view);
@@ -488,6 +498,7 @@ fn slots(kind: &str, view: &str) -> Vec<Slot> {
                 comparison(v, &[filler(0), filler(1)], &[filler(2), filler(3)], l)
             }),
         ],
+        "fields" => vec![slot("fields[].label", 4, "4 fields, 2 to a row", fields)],
         "stack" => vec![
             slot("stacks[].label", 2, "2 stacks, 2 layers each", |v, l| {
                 stack(v, l, &[filler(0), filler(1), filler(2), filler(3)])

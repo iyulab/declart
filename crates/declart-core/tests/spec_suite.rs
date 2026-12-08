@@ -156,6 +156,16 @@ fn state_invalid_examples_fail_to_parse() {
 }
 
 #[test]
+fn fields_valid_examples_parse_successfully() {
+    assert_valid_examples("fields");
+}
+
+#[test]
+fn fields_invalid_examples_fail_to_parse() {
+    assert_invalid_examples("fields");
+}
+
+#[test]
 fn stack_valid_examples_parse_successfully() {
     assert_valid_examples("stack");
 }

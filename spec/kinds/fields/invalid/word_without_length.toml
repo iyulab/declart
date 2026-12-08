@@ -1,0 +1,8 @@
+kind = "fields"
+word = 32
+
+[[fields]]
+label = "A"
+
+[[fields]]
+label = "B"

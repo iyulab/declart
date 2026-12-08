@@ -31,6 +31,7 @@ Declart v0.16+ uses a two-level structure:
 | `state` | — | No view field. States + directed transitions |
 | `system` | — | No view field. Nodes in nested groups + labelled links. At most 16 nodes, 6 groups, 24 links |
 | `stack` | — | No view field. 2–3 stacks of layers side by side; `covers` says which layers correspond |
+| `fields` | — | No view field. One thing divided in order into parts with a `length`; `word` is the length of a row |
 
 ## Workflow
 
@@ -808,6 +809,52 @@ covers = ["Data link", "Physical"]
 ```
 
 > **Rule**: 2 or 3 stacks, 1–8 layers each, listed from top to bottom. `covers` names layers of the **first** stack that follow one another; in a stack that uses it, every layer has it. Leave it out everywhere when the stacks only differ in their layers. Never give heights. One list of layers is a `tier`.
+
+---
+
+### Fields — One thing divided into parts
+
+**Prompt**: *"Generate a Declart fields diagram of the IPv6 header. Use kind = 'fields' and word = 32, and list the `[[fields]]` in order with their `length` in bits."*
+
+```toml
+kind = "fields"
+title = "IPv6 header (bits)"
+word = 32
+
+[[fields]]
+label = "Version"
+length = 4
+
+[[fields]]
+label = "Traffic class"
+length = 8
+
+[[fields]]
+label = "Flow label"
+length = 20
+
+[[fields]]
+label = "Payload length"
+length = 16
+
+[[fields]]
+label = "Next header"
+length = 8
+
+[[fields]]
+label = "Hop limit"
+length = 8
+
+[[fields]]
+label = "Source address"
+length = 128
+
+[[fields]]
+label = "Destination address"
+length = 128
+```
+
+> **Rule**: 2–24 fields. `length` on all or none; only the last may lack it (an open length). `word` is the length of a row: every row must add up to it, and a longer field must start a row and fill whole rows. Never give widths; put the unit in `title`.
 
 ---
 

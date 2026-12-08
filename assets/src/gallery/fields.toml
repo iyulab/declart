@@ -1,0 +1,45 @@
+kind = "fields"
+title = "TCP Header (bits)"
+word = 32
+
+[[fields]]
+label = "Source port"
+length = 16
+
+[[fields]]
+label = "Destination port"
+length = 16
+
+[[fields]]
+label = "Sequence number"
+length = 32
+
+[[fields]]
+label = "Acknowledgment number"
+length = 32
+
+[[fields]]
+label = "Data offset"
+length = 4
+
+[[fields]]
+label = "Reserved"
+length = 4
+emphasis = "secondary"
+
+[[fields]]
+label = "Control bits"
+length = 8
+emphasis = "primary"
+
+[[fields]]
+label = "Window"
+length = 16
+
+[[fields]]
+label = "Checksum"
+length = 16
+
+[[fields]]
+label = "Urgent pointer"
+length = 16

@@ -3,12 +3,13 @@ mod raw;
 use crate::date::PartialDate;
 use crate::error::DeclartError;
 use crate::model::{
-    ComparisonColumn, ComparisonDiagram, ComparisonRow, Diagram, Emphasis, FlowDiagram, FlowItem,
-    FlowView, HierarchyDiagram, HierarchyNode, HierarchyView, HubSpokeDiagram, Item, LinkDirection,
-    LinkRelation, MatrixDiagram, Stack, StackDiagram, StackLayer, StateDiagram, StateNode,
-    StateRole, StateTransition, Status, SystemDiagram, SystemGroup, SystemLink, SystemNode,
-    SystemRole, TierDiagram, TierView, TimelineDiagram, TimelineEvent, TimelineView, TimelineWhen,
-    TransitionKind, VennDiagram, VennIntersection, VennSet, VennView,
+    ComparisonColumn, ComparisonDiagram, ComparisonRow, Diagram, Emphasis, FieldsDiagram,
+    FieldsPart, FlowDiagram, FlowItem, FlowView, HierarchyDiagram, HierarchyNode, HierarchyView,
+    HubSpokeDiagram, Item, LinkDirection, LinkRelation, MatrixDiagram, Stack, StackDiagram,
+    StackLayer, StateDiagram, StateNode, StateRole, StateTransition, Status, SystemDiagram,
+    SystemGroup, SystemLink, SystemNode, SystemRole, TierDiagram, TierView, TimelineDiagram,
+    TimelineEvent, TimelineView, TimelineWhen, TransitionKind, VennDiagram, VennIntersection,
+    VennSet, VennView,
 };
 
 pub fn parse(input: &str) -> Result<Diagram, DeclartError> {
@@ -30,6 +31,7 @@ pub fn parse(input: &str) -> Result<Diagram, DeclartError> {
         "state" => { let raw: raw::RawStateDiagram = toml::from_str(input)?; validate_state(raw) }
         "system" => { let raw: raw::RawSystemDiagram = toml::from_str(input)?; validate_system(raw) }
         "stack" => { let raw: raw::RawStackDiagram = toml::from_str(input)?; validate_stack(raw) }
+        "fields" => { let raw: raw::RawFieldsDiagram = toml::from_str(input)?; validate_fields(raw) }
         other => Err(DeclartError::UnknownKind(other.to_string())),
     }
 }
@@ -49,6 +51,7 @@ pub const KINDS: &[&str] = &[
     "state",
     "system",
     "stack",
+    "fields",
 ];
 
 // ---- The rules the parser enforces, named so `schema` reads the same numbers -----------------
@@ -130,6 +133,9 @@ pub(crate) const MAX_ITEMS_PER_QUADRANT: usize = 6;
 pub(crate) const VENN_MIN_SETS: usize = 2;
 pub(crate) const VENN_MAX_SETS: usize = 3;
 pub(crate) const TRADEOFF_SETS: usize = 3;
+pub(crate) const FIELDS_MIN_FIELDS: usize = 2;
+pub(crate) const FIELDS_MAX_FIELDS: usize = 24;
+pub(crate) const FIELDS_MAX_ROWS: u64 = 16;
 pub(crate) const TIMELINE_MIN_EVENTS: usize = 2;
 pub(crate) const ORDINAL_MIN_DATES: usize = 2;
 pub(crate) const HUB_SPOKE_MIN_SPOKES: usize = 2;
@@ -149,7 +155,9 @@ pub fn views(kind: &str) -> Option<&'static [&'static str]> {
         "hierarchy" => Some(HIERARCHY_VIEWS),
         "timeline" => Some(TIMELINE_VIEWS),
         "venn" => Some(VENN_VIEWS),
-        "matrix" | "hub_spoke" | "comparison" | "state" | "system" | "stack" => Some(&[]),
+        "matrix" | "hub_spoke" | "comparison" | "state" | "system" | "stack" | "fields" => {
+            Some(&[])
+        }
         _ => None,
     }
 }
@@ -197,6 +205,7 @@ pub fn parse_json(input: &str) -> Result<Diagram, DeclartError> {
         "state" => { let raw: raw::RawStateDiagram = serde_json::from_str(input)?; validate_state(raw) }
         "system" => { let raw: raw::RawSystemDiagram = serde_json::from_str(input)?; validate_system(raw) }
         "stack" => { let raw: raw::RawStackDiagram = serde_json::from_str(input)?; validate_stack(raw) }
+        "fields" => { let raw: raw::RawFieldsDiagram = serde_json::from_str(input)?; validate_fields(raw) }
         other => Err(DeclartError::UnknownKind(other.to_string())),
     }
 }
@@ -1043,6 +1052,147 @@ fn validate_hub_spoke(raw: raw::RawHubSpokeDiagram) -> Result<Diagram, DeclartEr
         center: raw.center,
         spokes,
     }))
+}
+
+fn validate_fields(raw: raw::RawFieldsDiagram) -> Result<Diagram, DeclartError> {
+    debug_assert_eq!(raw.kind, "fields");
+    let invalid = |field: &str, value: String, hint: String| DeclartError::InvalidValue {
+        field: field.to_string(),
+        value,
+        hint,
+    };
+    let count = raw.fields.len();
+    if count < FIELDS_MIN_FIELDS {
+        return Err(DeclartError::TooFewItems {
+            kind: "fields",
+            min: FIELDS_MIN_FIELDS,
+            got: count,
+        });
+    }
+    if count > FIELDS_MAX_FIELDS {
+        return Err(invalid(
+            "fields",
+            format!("{count} fields"),
+            format!("a diagram takes at most {FIELDS_MAX_FIELDS} fields. Draw a part of them as a diagram of its own"),
+        ));
+    }
+    let positive = |field: &str, n: i64, what: &str| match u64::try_from(n) {
+        Ok(n) if n > 0 => Ok(n),
+        _ => Err(invalid(
+            field,
+            n.to_string(),
+            format!("{what} must be 1 or more"),
+        )),
+    };
+    let word = raw
+        .word
+        .map(|n| positive("word", n, "the length of a row"))
+        .transpose()?;
+    let fields = raw
+        .fields
+        .into_iter()
+        .map(|f| {
+            let length = f
+                .length
+                .map(|n| positive("length", n, &format!("the length of \"{}\"", f.label)))
+                .transpose()?;
+            Ok(FieldsPart {
+                length,
+                emphasis: parse_emphasis(f.emphasis.as_deref())?,
+                label: f.label,
+            })
+        })
+        .collect::<Result<Vec<_>, DeclartError>>()?;
+
+    let with_length = fields.iter().any(|f| f.length.is_some());
+    if with_length {
+        if let Some(f) = fields[..count - 1].iter().find(|f| f.length.is_none()) {
+            return Err(invalid(
+                "length",
+                "(none)".to_string(),
+                format!("\"{}\" has no length and other fields do. Only the last field may have an open length", f.label),
+            ));
+        }
+    }
+    if let Some(word) = word {
+        if !with_length {
+            return Err(invalid(
+                "word",
+                word.to_string(),
+                "`word` is the length of a row, so the fields need a `length`".to_string(),
+            ));
+        }
+        if let Err(problem) = field_rows(&fields, word) {
+            // A row of half the length, or a third …, that everything fits.
+            let shorter = (2..=8)
+                .filter(|d| word % d == 0)
+                .map(|d| word / d)
+                .find(|w| field_rows(&fields, *w).is_ok());
+            let hint = match shorter {
+                Some(shorter) => format!("{problem}. The fields fit `word = {shorter}`, or leave `word` out for a single row"),
+                None => format!("{problem}. Correct the lengths, or leave `word` out for a single row"),
+            };
+            return Err(invalid("word", word.to_string(), hint));
+        }
+    }
+    Ok(Diagram::Fields(FieldsDiagram {
+        title: raw.title,
+        word,
+        fields,
+    }))
+}
+
+/// Checks that the fields fill rows of `word`: each ends inside its row or fills whole rows, and no
+/// row is left short. The error says which row is off and by how much.
+fn field_rows(fields: &[FieldsPart], word: u64) -> Result<(), String> {
+    // The row being filled, counted from 0, and how much of it is taken.
+    let (mut row, mut used) = (0_u64, 0_u64);
+    let short = |row: u64, used: u64| {
+        Err(format!(
+            "row {} holds {used} of {word}, {} short",
+            row + 1,
+            word - used
+        ))
+    };
+    for f in fields {
+        match f.length {
+            // An open length takes a row of its own.
+            None if used > 0 => return short(row, used),
+            None => row += 1,
+            Some(length) if used == 0 && length >= word => {
+                if length % word != 0 {
+                    return Err(format!(
+                        "\"{}\" starts row {} and is {length} long, which leaves {} in its last row of {word}",
+                        f.label,
+                        row + 1,
+                        length % word
+                    ));
+                }
+                row = row.saturating_add(length / word);
+            }
+            Some(length) if length > word - used => {
+                return Err(format!(
+                    "\"{}\" runs over the end of row {} by {}",
+                    f.label,
+                    row + 1,
+                    length - (word - used)
+                ));
+            }
+            Some(length) => {
+                used += length;
+                if used == word {
+                    (row, used) = (row + 1, 0);
+                }
+            }
+        }
+        if row > FIELDS_MAX_ROWS || (row == FIELDS_MAX_ROWS && used > 0) {
+            return Err(format!("that makes more than {FIELDS_MAX_ROWS} rows"));
+        }
+    }
+    if used > 0 {
+        return short(row, used);
+    }
+    Ok(())
 }
 
 fn validate_stack(raw: raw::RawStackDiagram) -> Result<Diagram, DeclartError> {
@@ -2103,6 +2253,49 @@ label = "Node B"
             parse(input).is_ok(),
             "existing label-based parent reference must still work"
         );
+    }
+
+    fn fields(word: Option<i64>, lengths: &[Option<i64>]) -> Result<Diagram, DeclartError> {
+        let fields: Vec<_> = lengths
+            .iter()
+            .enumerate()
+            .map(|(i, n)| serde_json::json!({ "label": format!("f{i}"), "length": n }))
+            .collect();
+        parse_json(
+            &serde_json::json!({ "kind": "fields", "word": word, "fields": fields }).to_string(),
+        )
+    }
+
+    #[test]
+    fn parse_fields_accepts_the_layouts_the_spec_describes() {
+        let all = |lengths: &[i64]| lengths.iter().map(|n| Some(*n)).collect::<Vec<_>>();
+        fields(None, &[None; 7]).unwrap();
+        fields(None, &all(&[1, 11, 52])).unwrap();
+        fields(Some(32), &all(&[4, 8, 20, 16, 8, 8, 128, 128])).unwrap();
+        fields(Some(16), &all(&[48, 48, 16])).unwrap();
+        let mut tcp = all(&[16, 16, 32, 32, 4, 6, 6, 16, 16, 16]);
+        tcp.push(None);
+        fields(Some(32), &tcp).unwrap();
+        fields(Some(i64::MAX), &all(&[i64::MAX, i64::MAX])).unwrap();
+    }
+
+    #[test]
+    fn parse_fields_says_which_row_is_off_and_by_how_much() {
+        for (word, lengths, expected) in [
+            (32, vec![Some(16), Some(8)], "row 1 holds 24 of 32, 8 short"),
+            (
+                32,
+                vec![Some(32), Some(20), Some(16)],
+                "\"f2\" runs over the end of row 2 by 4",
+            ),
+            (32, vec![Some(48), Some(16)], "`word = 16`"),
+            (32, vec![Some(16), None], "row 1 holds 16 of 32, 16 short"),
+            (8, vec![Some(8), Some(128)], "more than 16 rows"),
+            (1, vec![Some(i64::MAX), Some(i64::MAX)], "more than 16 rows"),
+        ] {
+            let message = fields(Some(word), &lengths).unwrap_err().to_string();
+            assert!(message.contains(expected), "{lengths:?}: {message}");
+        }
     }
 
     fn decision(nodes: &[(&str, Option<&str>, Option<&str>)]) -> Result<Diagram, DeclartError> {

@@ -35,6 +35,7 @@ pub fn accessible_name(diagram: &Diagram) -> String {
         Diagram::State(_) => "State",
         Diagram::System(_) => "System",
         Diagram::Stack(_) => "Stack",
+        Diagram::Fields(_) => "Fields",
     };
     format!("{kind} diagram")
 }
@@ -138,6 +139,21 @@ pub fn describe(diagram: &Diagram) -> String {
                 })
                 .collect();
             format!("Timeline: {}", events.join("; "))
+        }
+        Diagram::Fields(d) => {
+            let parts: Vec<String> = d
+                .fields
+                .iter()
+                .map(|f| match f.length {
+                    Some(length) => format!("{} ({length})", f.label),
+                    None => f.label.clone(),
+                })
+                .collect();
+            let rows = d
+                .word
+                .map(|word| format!(" in rows of {word}"))
+                .unwrap_or_default();
+            format!("Fields{rows}: {}", parts.join(", "))
         }
         Diagram::Stack(d) => {
             let first = &d.stacks[0].layers;
@@ -310,6 +326,7 @@ fn title(diagram: &Diagram) -> Option<&str> {
         Diagram::State(d) => d.title.as_deref(),
         Diagram::System(d) => d.title.as_deref(),
         Diagram::Stack(d) => d.title.as_deref(),
+        Diagram::Fields(d) => d.title.as_deref(),
     }
     .filter(|t| !t.trim().is_empty())
 }
@@ -380,6 +397,15 @@ mod tests {
     fn hierarchy_keeps_a_child_that_names_its_parent_by_label_when_the_parent_has_an_id() {
         let d = parse("kind = \"hierarchy\"\n[[nodes]]\nid = \"r\"\nlabel = \"CEO\"\n[[nodes]]\nlabel = \"CTO\"\nparent = \"CEO\"\n[[nodes]]\nlabel = \"CFO\"\nparent = \"r\"").unwrap();
         assert_eq!(describe(&d), "Hierarchy: CEO (CTO, CFO).");
+    }
+
+    #[test]
+    fn fields_read_in_order_with_their_lengths() {
+        let d = parse("kind = \"fields\"\nword = 16\nfields = [{label=\"Type\",length=8},{label=\"Code\",length=8},{label=\"Data\"}]").unwrap();
+        assert_eq!(
+            describe(&d),
+            "Fields in rows of 16: Type (8), Code (8), Data."
+        );
     }
 
     #[test]
