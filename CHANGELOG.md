@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.26.0
+
+Titles and names that stay inside the picture: a long `title` and a long `swimlane` actor are fitted and reported when cut, and a `tier` leader line no longer touches its label. `declart validate --strict` now fails on a title or an actor that had to be cut.
+
 ### Fixed
 
 - **A long title stays inside the picture.** Every kind drew its `title` on one line whatever its length, so on a narrow diagram a title of about forty letters ran past both edges and was clipped, with no diagnostic. A title wider than the canvas is now set a little smaller, then on two lines, and is cut with "…" only when that is still too long (`label_truncated`; `declart validate --strict` fails on it). `limits` gives a capacity for `title` in every kind. Titles that fitted are drawn as before.
