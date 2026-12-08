@@ -291,6 +291,7 @@
       <option value="hierarchy_org">Hierarchy (org_chart) — Engineering Division</option>
       <option value="hierarchy_fishbone">Hierarchy (fishbone) — Website Performance</option>
       <option value="hierarchy_mind_map">Hierarchy (mind_map) — Machine Learning</option>
+      <option value="hierarchy_decision">Hierarchy (decision) — Choosing a Test</option>
       <option value="matrix">Matrix — Eisenhower Matrix</option>
       <option value="hub_spoke">Hub-and-Spoke — Cloud Architecture</option>
       <option value="venn">Venn — Skills Overlap</option>
@@ -569,6 +570,44 @@ parent = "Supervised"
 [[nodes]]
 label = "Clustering"
 parent = "Unsupervised"
+`,
+
+  hierarchy_decision: `kind = "hierarchy"
+view = "decision"
+title = "Which test should this change get?"
+
+[[nodes]]
+label = "Does it change what the user sees?"
+
+[[nodes]]
+label = "Does it depend on layout?"
+parent = "Does it change what the user sees?"
+answer = "yes"
+
+[[nodes]]
+label = "Does it change a public function?"
+parent = "Does it change what the user sees?"
+answer = "no"
+
+[[nodes]]
+label = "Browser test"
+parent = "Does it depend on layout?"
+answer = "yes"
+
+[[nodes]]
+label = "Unit test"
+parent = "Does it depend on layout?"
+answer = "no"
+
+[[nodes]]
+label = "Unit test"
+parent = "Does it change a public function?"
+answer = "yes"
+
+[[nodes]]
+label = "No new test"
+parent = "Does it change a public function?"
+answer = "no"
 `,
 
   matrix: `kind = "matrix"

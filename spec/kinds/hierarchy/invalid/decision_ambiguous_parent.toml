@@ -1,0 +1,25 @@
+kind = "hierarchy"
+view = "decision"
+
+[[nodes]]
+label = "Q?"
+
+[[nodes]]
+label = "R"
+parent = "Q?"
+answer = "yes"
+
+[[nodes]]
+label = "R"
+parent = "Q?"
+answer = "no"
+
+[[nodes]]
+label = "C"
+parent = "R"
+answer = "yes"
+
+[[nodes]]
+label = "E"
+parent = "R"
+answer = "no"

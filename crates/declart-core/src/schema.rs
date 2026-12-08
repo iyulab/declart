@@ -8,13 +8,14 @@
 
 use crate::error::DeclartError;
 use crate::parse::{
-    checked_view, names, COMPARISON_MAX_COLUMNS, COMPARISON_MAX_ROWS, CYCLE_MIN_ITEMS, EMPHASES,
-    FISHBONE_MAX_CATEGORIES, FISHBONE_MIN_CATEGORIES, FUNNEL_MAX_ITEMS, FUNNEL_MIN_ITEMS,
-    HUB_SPOKE_MIN_SPOKES, KINDS, LINK_DIRECTIONS, LINK_RELATIONS, MATRIX_QUADRANT_COUNT,
-    MAX_ITEMS_PER_QUADRANT, ORDINAL_MIN_DATES, QUADRANT_POSITIONS, STACK_MAX_LAYERS,
-    STACK_MAX_STACKS, STACK_MIN_STACKS, STATE_MIN_STATES, STATE_ROLES, STATUSES,
-    SWIMLANE_MIN_ACTORS, SYSTEM_MAX_GROUPS, SYSTEM_MAX_LINKS, SYSTEM_MAX_NODES, SYSTEM_MIN_NODES,
-    SYSTEM_ROLES, TIMELINE_MIN_EVENTS, TRANSITION_KINDS, VENN_MAX_SETS, VENN_MIN_SETS,
+    checked_view, names, COMPARISON_MAX_COLUMNS, COMPARISON_MAX_ROWS, CYCLE_MIN_ITEMS,
+    DECISION_MAX_NODES, DECISION_MIN_NODES, EMPHASES, FISHBONE_MAX_CATEGORIES,
+    FISHBONE_MIN_CATEGORIES, FUNNEL_MAX_ITEMS, FUNNEL_MIN_ITEMS, HUB_SPOKE_MIN_SPOKES, KINDS,
+    LINK_DIRECTIONS, LINK_RELATIONS, MATRIX_QUADRANT_COUNT, MAX_ITEMS_PER_QUADRANT,
+    ORDINAL_MIN_DATES, QUADRANT_POSITIONS, STACK_MAX_LAYERS, STACK_MAX_STACKS, STACK_MIN_STACKS,
+    STATE_MIN_STATES, STATE_ROLES, STATUSES, SWIMLANE_MIN_ACTORS, SYSTEM_MAX_GROUPS,
+    SYSTEM_MAX_LINKS, SYSTEM_MAX_NODES, SYSTEM_MIN_NODES, SYSTEM_ROLES, TIMELINE_MIN_EVENTS,
+    TRANSITION_KINDS, VENN_MAX_SETS, VENN_MIN_SETS,
 };
 use serde::Serialize;
 
@@ -247,22 +248,38 @@ fn hierarchy(s: &mut Schema, view: Option<&str>) {
         false,
         Some("fishbone: the label at the end of the spine; falls back to `title`"),
     ));
-    s.collections.push(collection(
-        "nodes",
-        1,
-        None,
-        vec![
-            text("label", true, None),
-            text("id", false, Some("a short name to refer to the node by")),
-            typed(
-                "parent",
-                FieldType::Reference,
-                false,
-                Some("the id or label of the node above; a node without one is a root"),
-            ),
-        ],
-    ));
-    s.rules.push("node labels are unique".to_string());
+    let decision = view == Some("decision");
+    let mut fields = vec![
+        text("label", true, None),
+        text("id", false, Some("a short name to refer to the node by")),
+        typed(
+            "parent",
+            FieldType::Reference,
+            false,
+            Some("the id or label of the node above; a node without one is a root"),
+        ),
+    ];
+    if decision {
+        fields.push(text(
+            "answer",
+            false,
+            Some("the answer to the parent's question that leads to this node"),
+        ));
+    }
+    let (min, max) = if decision {
+        (DECISION_MIN_NODES, Some(DECISION_MAX_NODES))
+    } else {
+        (1, None)
+    };
+    s.collections.push(collection("nodes", min, max, fields));
+    s.rules.push(
+        if decision {
+            "node labels may repeat; a label that `parent` names belongs to one node, or that node has an `id` and `parent` names it"
+        } else {
+            "node labels are unique"
+        }
+        .to_string(),
+    );
     s.rules.push("node ids are unique".to_string());
     s.rules
         .push("`parent` names another node's id or label, never the node itself".to_string());
@@ -270,6 +287,14 @@ fn hierarchy(s: &mut Schema, view: Option<&str>) {
         Some("org_chart") | Some("mind_map") => s
             .rules
             .push("exactly one node has no `parent` (the root), and every other node hangs from it".to_string()),
+        Some("decision") => {
+            s.rules
+                .push("exactly one node has no `parent` (the first question), and every other node hangs from it".to_string());
+            s.rules
+                .push("every node except the first question has an `answer`".to_string());
+            s.rules
+                .push("a node with nodes below it is a question: it has two or more, and their answers differ".to_string());
+        }
         Some("fishbone") => {
             s.rules.push(format!(
                 "{FISHBONE_MIN_CATEGORIES} to {FISHBONE_MAX_CATEGORIES} nodes have no `parent` (the cause categories)"

@@ -217,7 +217,8 @@ fn actors(view: &str, labels: &[String]) -> String {
 }
 
 /// A hierarchy with `roots` (no parent) and `children` (under the first root). `org_chart` and
-/// `mind_map` take exactly one root; `fishbone` takes two or more (its cause categories).
+/// `mind_map` take exactly one root, as does `decision`, whose children carry answers; `fishbone`
+/// takes two or more (its cause categories).
 fn hierarchy(view: &str, roots: &[String], children: &[String], effect: Option<&str>) -> String {
     let mut s = header("hierarchy", view);
     if let Some(effect) = effect {
@@ -230,6 +231,9 @@ fn hierarchy(view: &str, roots: &[String], children: &[String], effect: Option<&
         s.push_str(&format!(
             "[[nodes]]\nid = \"c{i}\"\nlabel = \"{label}\"\nparent = \"r0\"\n"
         ));
+        if view == "decision" {
+            s.push_str(&format!("answer = \"{}\"\n", filler(30 + i)));
+        }
     }
     s
 }
@@ -424,6 +428,20 @@ fn slots(kind: &str, view: &str) -> Vec<Slot> {
             if fishbone {
                 slots.push(slot("effect", 1, "2 categories, 2 causes", |v, l| {
                     hierarchy(v, &default_roots(v), &[filler(10), filler(11)], Some(&l[0]))
+                }));
+            }
+            if view == "decision" {
+                slots.push(slot("nodes[].answer", 2, "a root, 2 children", |v, l| {
+                    let mut s = header("hierarchy", v);
+                    s.push_str(&format!("[[nodes]]\nlabel = \"{}\"\n", filler(20)));
+                    for (i, answer) in l.iter().enumerate() {
+                        s.push_str(&format!(
+                            "[[nodes]]\nlabel = \"{}\"\nparent = \"{}\"\nanswer = \"{answer}\"\n",
+                            filler(10 + i),
+                            filler(20)
+                        ));
+                    }
+                    s
                 }));
             }
             slots

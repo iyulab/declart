@@ -310,39 +310,33 @@ fn title(diagram: &Diagram) -> Option<&str> {
 
 /// Nested outline: `Root (Child A (Grandchild), Child B)`. Several roots are joined with `;`.
 fn hierarchy(d: &HierarchyDiagram) -> String {
-    fn key(n: &HierarchyNode) -> &str {
-        n.id.as_deref().unwrap_or(&n.label)
-    }
-    fn outline(d: &HierarchyDiagram, node: &HierarchyNode, depth: usize) -> String {
-        let children: Vec<String> = d
-            .nodes
-            .iter()
-            .filter(|c| c.parent.as_deref() == Some(key(node)))
-            .map(|c| {
-                if depth < 32 {
-                    outline(d, c, depth + 1)
-                } else {
-                    c.label.clone()
-                }
-            })
-            .collect();
-        if children.is_empty() {
-            node.label.clone()
-        } else {
-            format!("{} ({})", node.label, children.join(", "))
+    fn outline(nodes: &[HierarchyNode], children: &[Vec<usize>], i: usize, depth: usize) -> String {
+        let node = &nodes[i];
+        // In a decision the answer that leads to a node comes before it.
+        let text = match &node.answer {
+            Some(answer) => format!("{answer}: {}", node.label),
+            None => node.label.clone(),
+        };
+        if children[i].is_empty() || depth > 32 {
+            return text;
         }
+        let below: Vec<String> = children[i]
+            .iter()
+            .map(|&c| outline(nodes, children, c, depth + 1))
+            .collect();
+        format!("{text} ({})", below.join(", "))
     }
-    let roots: Vec<String> = d
-        .nodes
-        .iter()
-        .filter(|n| n.parent.is_none())
-        .map(|n| outline(d, n, 0))
+    let children = d.children();
+    let roots: Vec<String> = (0..d.nodes.len())
+        .filter(|&i| d.nodes[i].parent.is_none())
+        .map(|i| outline(&d.nodes, &children, i, 0))
         .collect();
     // The fishbone view's spine end is `effect`, falling back to `title` as the renderer does.
     let effect = d.effect.as_deref().or(d.title.as_deref());
     let lead = match (&d.view, effect) {
         (HierarchyView::Fishbone, Some(effect)) => format!("Causes of {effect}: "),
         (HierarchyView::MindMap, _) => "Mind map: ".to_string(),
+        (HierarchyView::Decision, _) => "Decision: ".to_string(),
         _ => "Hierarchy: ".to_string(),
     };
     format!("{lead}{}", roots.join("; "))
@@ -365,6 +359,21 @@ mod tests {
         let d = parse("kind = \"flow\"\nview = \"cycle\"\n[[items]]\nlabel = \"Plan\"\n[[items]]\nlabel = \"Do\"").unwrap();
         assert_eq!(accessible_name(&d), "Cycle diagram");
         assert_eq!(describe(&d), "Cycle: Plan → Do → Plan.");
+    }
+
+    #[test]
+    fn decision_reads_each_answer_before_where_it_leads() {
+        let d = parse("kind = \"hierarchy\"\nview = \"decision\"\n[[nodes]]\nlabel = \"A?\"\n[[nodes]]\nlabel = \"B?\"\nparent = \"A?\"\nanswer = \"yes\"\n[[nodes]]\nlabel = \"False\"\nparent = \"A?\"\nanswer = \"no\"\n[[nodes]]\nlabel = \"True\"\nparent = \"B?\"\nanswer = \"yes\"\n[[nodes]]\nlabel = \"False\"\nparent = \"B?\"\nanswer = \"no\"").unwrap();
+        assert_eq!(
+            describe(&d),
+            "Decision: A? (yes: B? (yes: True, no: False), no: False)."
+        );
+    }
+
+    #[test]
+    fn hierarchy_keeps_a_child_that_names_its_parent_by_label_when_the_parent_has_an_id() {
+        let d = parse("kind = \"hierarchy\"\n[[nodes]]\nid = \"r\"\nlabel = \"CEO\"\n[[nodes]]\nlabel = \"CTO\"\nparent = \"CEO\"\n[[nodes]]\nlabel = \"CFO\"\nparent = \"r\"").unwrap();
+        assert_eq!(describe(&d), "Hierarchy: CEO (CTO, CFO).");
     }
 
     #[test]

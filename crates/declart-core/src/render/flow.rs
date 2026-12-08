@@ -1,5 +1,5 @@
 use super::{
-    concentric, cycle, fishbone, funnel, mind_map, org_chart, process, pyramid, swimlane,
+    concentric, cycle, decision, fishbone, funnel, mind_map, org_chart, process, pyramid, swimlane,
     theme::Theme,
 };
 use crate::model::{
@@ -67,6 +67,7 @@ pub(crate) fn render_hierarchy(d: &HierarchyDiagram, theme: &Theme) -> String {
     match d.view {
         HierarchyView::OrgChart => org_chart::render(&resolve_nodes(d), theme),
         HierarchyView::MindMap => mind_map::render(&resolve_nodes(d), theme),
+        HierarchyView::Decision => decision::render(d, theme),
         HierarchyView::Fishbone => {
             let effect = d
                 .effect

@@ -78,6 +78,7 @@ test.describe('Playground — example selector (all examples)', () => {
     ['hierarchy_org',      'hierarchy/org_chart'],
     ['hierarchy_fishbone', 'hierarchy/fishbone'],
     ['hierarchy_mind_map', 'hierarchy/mind_map'],
+    ['hierarchy_decision', 'hierarchy/decision'],
     ['matrix',             'matrix'],
     ['hub_spoke',          'hub_spoke'],
     ['venn',               'venn'],

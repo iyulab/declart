@@ -1,6 +1,7 @@
 pub(crate) mod comparison;
 pub(crate) mod concentric;
 pub(crate) mod cycle;
+pub(crate) mod decision;
 pub(crate) mod fishbone;
 pub(crate) mod flow;
 pub(crate) mod font;

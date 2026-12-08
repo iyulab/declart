@@ -22,7 +22,7 @@ Declart v0.16+ uses a two-level structure:
 |------|-------|-------|
 | `flow` | `process` (default), `cycle`, `funnel`, `swimlane` | `view` optional — defaults to `process`. `swimlane` requires an `actor` per item |
 | `tier` | `pyramid` (default), `concentric` | Ranked levels (`pyramid`) or nested rings / onion (`concentric`) — `view` optional |
-| `hierarchy` | `org_chart`, `fishbone`, `mind_map` | `view` optional — `org_chart`/`fishbone` auto-selected by root count; `mind_map` must be explicit |
+| `hierarchy` | `org_chart`, `fishbone`, `mind_map`, `decision` | `view` optional — `org_chart`/`fishbone` auto-selected by root count; `mind_map` and `decision` must be explicit |
 | `timeline` | `calendar` (default), `ordinal` | `ordinal` when the order is known but not the dates |
 | `matrix` | — | No view field |
 | `hub_spoke` | — | No view field |
@@ -547,6 +547,53 @@ parent = "Supervised"
 
 ---
 
+### Decision — Questions that lead to a conclusion
+
+**Prompt**: *"Create a Declart decision tree for choosing a test. Use kind = 'hierarchy' and view = 'decision'; give every node except the first question the `answer` that leads to it."*
+
+```toml
+kind = "hierarchy"
+view = "decision"
+title = "Which test should this change get?"
+
+[[nodes]]
+label = "Does it change what the user sees?"
+
+[[nodes]]
+label = "Does it depend on layout?"
+parent = "Does it change what the user sees?"
+answer = "yes"
+
+[[nodes]]
+label = "Does it change a public function?"
+parent = "Does it change what the user sees?"
+answer = "no"
+
+[[nodes]]
+label = "Browser test"
+parent = "Does it depend on layout?"
+answer = "yes"
+
+[[nodes]]
+label = "Unit test"
+parent = "Does it depend on layout?"
+answer = "no"
+
+[[nodes]]
+label = "Unit test"
+parent = "Does it change a public function?"
+answer = "yes"
+
+[[nodes]]
+label = "No new test"
+parent = "Does it change a public function?"
+answer = "no"
+```
+
+> **Rule**: exactly one root (the first question); every other node has an `answer`, and a question has two or more different ones. Labels may repeat; if `parent` would name a repeated label, give that node an `id`. Paths do not join again. Use for classification criteria and "which one should I use" guides.
+
+---
+
 ### State — Lifecycle states and transitions
 
 **Prompt**: *"Generate a Declart state diagram for an order lifecycle. Use kind = 'state' with states and directed transitions. Mark the start state with role = 'initial' and end states with role = 'terminal'."*
@@ -780,9 +827,10 @@ status = "normal"
 | Flow views | `kind = "flow"` + `view`: `process` (default), `cycle`, `funnel`, `swimlane` |
 | Swimlane actors | `view = "swimlane"` requires an `actor` on every item; ≥2 distinct actors |
 | Tier views | `kind = "tier"` + `view`: `pyramid` (default and only) |
-| Hierarchy nodes | `label` must be unique; `parent` references `id` (preferred) or `label` of another node |
+| Hierarchy nodes | `label` must be unique (it may repeat in `decision`); `parent` references `id` (preferred) or `label` of another node |
 | Hierarchy `id` | Add `id = "key"` to nodes for stable `parent` references that survive label renames |
-| Hierarchy views | `org_chart`, `fishbone`, `mind_map`. 1 root → `org_chart`; 2+ roots → `fishbone` (auto). `mind_map` must be explicit |
+| Hierarchy views | `org_chart`, `fishbone`, `mind_map`, `decision`. 1 root → `org_chart`; 2+ roots → `fishbone` (auto). `mind_map` and `decision` must be explicit |
+| Decision answers | `view = "decision"` requires an `answer` on every node but the root; a question has ≥2 answers, all different; ≤20 nodes |
 | Fishbone `effect` | Rendered as the spine-end effect label; falls back to `title` if omitted |
 | Matrix quadrants | Always exactly 4 `[[quadrants]]` entries |
 | Matrix items | Optional `[[items]]` with `quadrant` (position) to classify into quadrants (BCG/Gartner). Max 6 per quadrant |

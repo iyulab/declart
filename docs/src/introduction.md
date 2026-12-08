@@ -67,7 +67,7 @@ let svg = render(&diagram, &DEFAULT_THEME)?;
 |------|-------|
 | `flow` | `process` (default), `cycle`, `funnel`, `swimlane` |
 | `tier` | `pyramid` (default), `concentric` |
-| `hierarchy` | `org_chart` (auto), `fishbone` (auto), `mind_map` |
+| `hierarchy` | `org_chart` (auto), `fishbone` (auto), `mind_map`, `decision` |
 | `timeline` | `calendar` (default), `ordinal` |
 | `matrix` | — |
 | `hub_spoke` | — |

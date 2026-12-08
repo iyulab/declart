@@ -764,7 +764,7 @@ fn warn_hierarchy_auto_view(diagram: &Diagram, content: &str) {
             let n = h.nodes.iter().filter(|n| n.parent.is_none()).count();
             ("fishbone", n)
         }
-        HierarchyView::MindMap => return,
+        HierarchyView::MindMap | HierarchyView::Decision => return,
     };
     let plural = if root_count == 1 { "" } else { "s" };
     eprintln!(

@@ -159,6 +159,7 @@ pub struct RawHierarchyNode {
     pub label: String,
     pub id: Option<String>,
     pub parent: Option<String>,
+    pub answer: Option<String>,
 }
 
 /// Raw representation for the comparison kind. A row lists its cells in the order of the columns.

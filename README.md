@@ -169,7 +169,7 @@ The test: *"What is the relationship between these items?"* If the answer change
 ### Decision rule
 
 > **New kind** when the data structure is genuinely different from all existing kinds and cannot be expressed as a view of one.
-> **New view** when the kind's existing schema is sufficient and only the rendering intent differs.
+> **New view** when the data has the shape of an existing kind and the rendering intent differs. A view may have one field of its own.
 
 This is the boundary that prevents kind proliferation. Layout variants, visual alternatives, and semantic reframings of the same data are always new views, never new kinds.
 
@@ -182,7 +182,7 @@ This is the boundary that prevents kind proliferation. Layout variants, visual a
 ### Criteria: adding a new view
 
 1. The view name expresses semantic intent, not visual description (`"cycle"`, not `"circular"`).
-2. The kind's existing schema is sufficient — no new fields required.
+2. The data has the shape the kind already describes. A view may add one field of its own (`actor` in `swimlane`, `answer` in `decision`); one that needs more is a different structure.
 3. The engine produces a meaningfully distinct rendering.
 
 ---
@@ -195,7 +195,7 @@ Anchored on the categories PowerPoint SmartArt established, prioritizing what ex
 
 - **Flow** (`kind = "flow"`) — process steps, PDCA loops, conversion funnels, swimlanes; views: `process`, `cycle`, `funnel`, `swimlane`
 - **Tier** (`kind = "tier"`) — ranked levels, priority pyramids, nested onion layers; views: `pyramid`, `concentric`
-- **Hierarchy** (`kind = "hierarchy"`) — org charts, fishbone cause-and-effect, mind maps; views: `org_chart`, `fishbone`, `mind_map`
+- **Hierarchy** (`kind = "hierarchy"`) — org charts, fishbone cause-and-effect, mind maps, decision trees; views: `org_chart`, `fishbone`, `mind_map`, `decision`
 - **Matrix** (`kind = "matrix"`) — 2×2 grids with two axes; optional item classification into quadrants (BCG growth-share, Gartner Magic Quadrant)
 - **Hub-and-Spoke** (`kind = "hub_spoke"`) — radial connections from a center
 - **Venn** (`kind = "venn"`) — overlapping set intersections

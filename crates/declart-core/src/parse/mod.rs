@@ -112,7 +112,7 @@ pub(crate) fn names<T>(table: &[(&'static str, T)]) -> Vec<&'static str> {
 
 pub(crate) const FLOW_VIEWS: &[&str] = &["process", "cycle", "funnel", "swimlane"];
 pub(crate) const TIER_VIEWS: &[&str] = &["pyramid", "concentric"];
-pub(crate) const HIERARCHY_VIEWS: &[&str] = &["org_chart", "fishbone", "mind_map"];
+pub(crate) const HIERARCHY_VIEWS: &[&str] = &["org_chart", "fishbone", "mind_map", "decision"];
 pub(crate) const TIMELINE_VIEWS: &[&str] = &["calendar", "ordinal"];
 
 pub(crate) const CYCLE_MIN_ITEMS: usize = 2;
@@ -121,6 +121,9 @@ pub(crate) const FUNNEL_MAX_ITEMS: usize = 10;
 pub(crate) const SWIMLANE_MIN_ACTORS: usize = 2;
 pub(crate) const FISHBONE_MIN_CATEGORIES: usize = 2;
 pub(crate) const FISHBONE_MAX_CATEGORIES: usize = 20;
+/// A question and its two answers.
+pub(crate) const DECISION_MIN_NODES: usize = 3;
+pub(crate) const DECISION_MAX_NODES: usize = 20;
 pub(crate) const MATRIX_QUADRANT_COUNT: usize = 4;
 pub(crate) const MAX_ITEMS_PER_QUADRANT: usize = 6;
 pub(crate) const VENN_MIN_SETS: usize = 2;
@@ -377,7 +380,9 @@ fn validate_hierarchy(raw: raw::RawHierarchyDiagram) -> Result<Diagram, DeclartE
     // Build identifier sets. Each node is identified by its id (if set) or label.
     let labels: std::collections::HashSet<&str> =
         raw.nodes.iter().map(|n| n.label.as_str()).collect();
-    if labels.len() != raw.nodes.len() {
+    // Different paths of a decision may end in the same conclusion or ask the same question again.
+    let decision = raw.view.as_deref() == Some("decision");
+    if !decision && labels.len() != raw.nodes.len() {
         return Err(DeclartError::InvalidValue {
             field: "label".to_string(),
             value: "(duplicate)".to_string(),
@@ -409,7 +414,18 @@ fn validate_hierarchy(raw: raw::RawHierarchyDiagram) -> Result<Diagram, DeclartE
                     hint: "parent must reference an existing node id or label".to_string(),
                 });
             }
-            if node_key == parent.as_str() || node.label == *parent {
+            let same_label = raw.nodes.iter().filter(|n| n.label == *parent).count();
+            if !ids.contains(parent.as_str()) && same_label > 1 {
+                return Err(DeclartError::InvalidValue {
+                    field: "parent".to_string(),
+                    value: parent.clone(),
+                    hint: format!(
+                        "{same_label} nodes are labelled \"{parent}\". Give the one you mean an `id` and name that in `parent`"
+                    ),
+                });
+            }
+            let by_label = !ids.contains(parent.as_str()) || !decision;
+            if node_key == parent.as_str() || (by_label && node.label == *parent) {
                 return Err(DeclartError::InvalidValue {
                     field: "parent".to_string(),
                     value: parent.clone(),
@@ -461,6 +477,7 @@ fn validate_hierarchy(raw: raw::RawHierarchyDiagram) -> Result<Diagram, DeclartE
         Some("org_chart") => HierarchyView::OrgChart,
         Some("fishbone") => HierarchyView::Fishbone,
         Some("mind_map") => HierarchyView::MindMap,
+        Some("decision") => HierarchyView::Decision,
         Some(other) => {
             return Err(DeclartError::InvalidValue {
                 field: "view".to_string(),
@@ -478,6 +495,14 @@ fn validate_hierarchy(raw: raw::RawHierarchyDiagram) -> Result<Diagram, DeclartE
                 field: "parent".to_string(),
                 value: format!("{root_count} root nodes"),
                 hint: "org_chart and mind_map views require exactly one root node".to_string(),
+            })
+        }
+        HierarchyView::Decision if root_count != 1 => {
+            return Err(DeclartError::InvalidValue {
+                field: "parent".to_string(),
+                value: format!("{root_count} root nodes"),
+                hint: "a decision starts from one question: exactly one node has no `parent`"
+                    .to_string(),
             })
         }
         HierarchyView::Fishbone if root_count < FISHBONE_MIN_CATEGORIES => {
@@ -524,14 +549,112 @@ fn validate_hierarchy(raw: raw::RawHierarchyDiagram) -> Result<Diagram, DeclartE
             label: n.label,
             id: n.id,
             parent: n.parent,
+            answer: n.answer,
         })
         .collect();
-    Ok(Diagram::Hierarchy(HierarchyDiagram {
+    let diagram = HierarchyDiagram {
         title: raw.title,
         effect: raw.effect,
         view,
         nodes,
-    }))
+    };
+    check_answers(&diagram)?;
+    Ok(Diagram::Hierarchy(diagram))
+}
+
+/// The `answer` of every node: in the `decision` view all but the root have one and the answers to
+/// one question differ; no other view takes them.
+fn check_answers(d: &HierarchyDiagram) -> Result<(), DeclartError> {
+    let invalid = |value: &str, hint: String| {
+        Err(DeclartError::InvalidValue {
+            field: "answer".to_string(),
+            value: value.to_string(),
+            hint,
+        })
+    };
+    if d.view != HierarchyView::Decision {
+        return match d.nodes.iter().find_map(|n| n.answer.as_deref()) {
+            Some(answer) => invalid(
+                answer,
+                "`answer` belongs to the decision view. Add `view = \"decision\"`, or remove it"
+                    .to_string(),
+            ),
+            None => Ok(()),
+        };
+    }
+    if d.nodes.len() < DECISION_MIN_NODES {
+        return Err(DeclartError::TooFewItems {
+            kind: "hierarchy/decision",
+            min: DECISION_MIN_NODES,
+            got: d.nodes.len(),
+        });
+    }
+    if d.nodes.len() > DECISION_MAX_NODES {
+        return Err(DeclartError::InvalidValue {
+            field: "nodes".to_string(),
+            value: format!("{} nodes", d.nodes.len()),
+            hint: format!(
+                "the decision view takes at most {DECISION_MAX_NODES} nodes. Draw a branch as a diagram of its own"
+            ),
+        });
+    }
+
+    let children = d.children();
+    let Some(root) = d.nodes.iter().position(|n| n.parent.is_none()) else {
+        return Ok(());
+    };
+    if let Some(answer) = &d.nodes[root].answer {
+        return invalid(
+            answer,
+            format!(
+                "\"{}\" is the first question, so no answer leads to it. Remove its `answer`",
+                d.nodes[root].label
+            ),
+        );
+    }
+    // From the root down, so every node can be pointed at by the answers that lead to it — labels
+    // may repeat, the answers to one question may not.
+    let mut open = std::collections::VecDeque::from([(root, String::new())]);
+    while let Some((question, path)) = open.pop_front() {
+        let place = if path.is_empty() {
+            format!("the first question, \"{}\"", d.nodes[question].label)
+        } else {
+            format!("\"{}\" (at {path})", d.nodes[question].label)
+        };
+        let mut seen: Vec<&str> = Vec::new();
+        for &child in &children[question] {
+            let answer = d.nodes[child].answer.as_deref().unwrap_or("");
+            if answer.trim().is_empty() {
+                return invalid(
+                    answer,
+                    format!(
+                        "\"{}\" needs an `answer`: the answer to {place} that leads to it",
+                        d.nodes[child].label
+                    ),
+                );
+            }
+            if seen.contains(&answer) {
+                return invalid(
+                    answer,
+                    format!("two nodes have this answer to {place}. Each answer leads to one node"),
+                );
+            }
+            seen.push(answer);
+            let below = if path.is_empty() {
+                answer.to_string()
+            } else {
+                format!("{path} › {answer}")
+            };
+            open.push_back((child, below));
+        }
+        if let [only] = seen[..] {
+            return invalid(
+                only,
+                format!("this is the only answer to {place}. A question needs two or more: add what the other answers lead to"),
+            );
+        }
+    }
+    Ok(())
 }
 
 fn validate_matrix(raw: raw::RawMatrixDiagram) -> Result<Diagram, DeclartError> {
@@ -1898,6 +2021,67 @@ label = "Node B"
             parse(input).is_ok(),
             "existing label-based parent reference must still work"
         );
+    }
+
+    fn decision(nodes: &[(&str, Option<&str>, Option<&str>)]) -> Result<Diagram, DeclartError> {
+        let nodes: Vec<_> = nodes
+            .iter()
+            .map(|(label, parent, answer)| {
+                serde_json::json!({ "label": label, "parent": parent, "answer": answer })
+            })
+            .collect();
+        parse_json(
+            &serde_json::json!({ "kind": "hierarchy", "view": "decision", "nodes": nodes })
+                .to_string(),
+        )
+    }
+
+    #[test]
+    fn parse_decision_points_at_a_node_by_the_answers_that_lead_to_it() {
+        let message = decision(&[
+            ("A?", None, None),
+            ("B?", Some("A?"), Some("yes")),
+            ("End", Some("A?"), Some("no")),
+            ("C?", Some("B?"), Some("no")),
+            ("End", Some("B?"), Some("yes")),
+            ("End", Some("C?"), Some("yes")),
+        ])
+        .unwrap_err()
+        .to_string();
+        assert!(message.contains("yes › no"), "{message}");
+        assert!(message.contains("two or more"), "{message}");
+    }
+
+    #[test]
+    fn parse_decision_asks_for_an_id_when_a_parent_label_repeats() {
+        let message = decision(&[
+            ("A?", None, None),
+            ("B?", Some("A?"), Some("yes")),
+            ("B?", Some("A?"), Some("no")),
+            ("End", Some("B?"), Some("yes")),
+        ])
+        .unwrap_err()
+        .to_string();
+        assert!(message.contains("`id`"), "{message}");
+    }
+
+    #[test]
+    fn parse_decision_takes_at_most_twenty_nodes() {
+        let answers: Vec<String> = (0..20).map(|i| format!("a{i}")).collect();
+        let mut nodes = vec![("A?", None, None)];
+        nodes.extend(
+            answers
+                .iter()
+                .map(|a| ("End", Some("A?"), Some(a.as_str()))),
+        );
+        assert!(decision(&nodes[..20]).is_ok());
+        assert!(decision(&nodes).unwrap_err().to_string().contains("20"));
+    }
+
+    #[test]
+    fn parse_answer_outside_the_decision_view_is_an_error() {
+        let message = parse("kind = \"hierarchy\"\n[[nodes]]\nlabel = \"CEO\"\n[[nodes]]\nlabel = \"CTO\"\nparent = \"CEO\"\nanswer = \"yes\"").unwrap_err().to_string();
+        assert!(message.contains("decision"), "{message}");
     }
 
     #[test]

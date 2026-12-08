@@ -48,6 +48,11 @@ fn fixture(kind: &str, view: Option<&str>) -> Value {
             json!({ "kind": kind, "items": items })
         }
         "tier" => json!({ "kind": kind, "items": labelled("L", 1) }),
+        "hierarchy" if view == Some("decision") => json!({ "kind": kind, "nodes": [
+            { "label": "L0" },
+            { "label": "L1", "parent": "L0", "answer": "yes" },
+            { "label": "L2", "parent": "L0", "answer": "no" },
+        ]}),
         "hierarchy" => {
             let roots = if view == Some("fishbone") { 2 } else { 1 };
             json!({ "kind": kind, "nodes": labelled("L", roots) })
@@ -207,7 +212,7 @@ fn belongs_to_a_rule(kind: &str, collection: &str, field: &str) -> bool {
     matches!(
         (kind, collection, field),
         ("timeline", "events", "date" | "start" | "end")
-            | ("hierarchy", "nodes", "parent")
+            | ("hierarchy", "nodes", "parent" | "answer")
             | ("matrix", "quadrants", "position")
             | ("stack", "layers", "covers")
             | ("system", "groups", "parent")
@@ -445,6 +450,61 @@ fn violations(kind: &str, view: Option<&str>) -> Vec<Vec<Mutation>> {
             vec![m(|v| v["items"][1]["actor"] = json!("a"))],
         ],
         ("flow", _) | ("tier", _) | ("hub_spoke", _) | ("venn", _) => vec![],
+        ("hierarchy", Some("decision")) => vec![
+            vec![m(|v| {
+                v["nodes"][2]["label"] = json!("L1");
+                push(
+                    v,
+                    "nodes",
+                    json!({ "label": "Y", "parent": "L1", "answer": "yes" }),
+                );
+                push(
+                    v,
+                    "nodes",
+                    json!({ "label": "Z", "parent": "L1", "answer": "no" }),
+                );
+            })],
+            vec![m(|v| {
+                v["nodes"][1]["id"] = json!("x");
+                v["nodes"][2]["id"] = json!("x");
+            })],
+            vec![
+                m(|v| v["nodes"][1]["parent"] = json!("missing")),
+                m(|v| v["nodes"][1]["parent"] = json!("L1")),
+            ],
+            vec![
+                m(|v| push(v, "nodes", json!({ "label": "Y" }))),
+                m(|v| {
+                    push(
+                        v,
+                        "nodes",
+                        json!({ "label": "Y", "parent": "Z", "answer": "a" }),
+                    );
+                    push(
+                        v,
+                        "nodes",
+                        json!({ "label": "Z", "parent": "Y", "answer": "a" }),
+                    );
+                }),
+            ],
+            vec![
+                m(|v| {
+                    v["nodes"][1].as_object_mut().unwrap().remove("answer");
+                }),
+                m(|v| v["nodes"][1]["answer"] = json!(" ")),
+                m(|v| v["nodes"][0]["answer"] = json!("yes")),
+            ],
+            vec![
+                m(|v| {
+                    push(
+                        v,
+                        "nodes",
+                        json!({ "label": "Y", "parent": "L1", "answer": "yes" }),
+                    )
+                }),
+                m(|v| v["nodes"][2]["answer"] = json!("yes")),
+            ],
+        ],
         ("hierarchy", view) => {
             let roots: Vec<Mutation> = match view {
                 Some("fishbone") => vec![

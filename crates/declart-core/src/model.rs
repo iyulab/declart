@@ -89,19 +89,22 @@ pub enum HierarchyView {
     OrgChart,
     Fishbone,
     MindMap,
+    Decision,
 }
 
 /// A single node in a hierarchy diagram.
 /// `id` (if set) is the stable identifier for `parent` references; otherwise `label` is used.
 /// `parent` references another node's `id` (preferred) or `label`.
+/// `answer` (decision view only) is the answer to the parent's question that leads here.
 #[derive(Debug, Clone)]
 pub struct HierarchyNode {
     pub label: String,
     pub id: Option<String>,
     pub parent: Option<String>,
+    pub answer: Option<String>,
 }
 
-/// Model for Hierarchy diagrams (org_chart / fishbone views).
+/// Model for Hierarchy diagrams (org_chart / fishbone / mind_map / decision views).
 /// `effect` (fishbone only) is the spine-end label; falls back to `title` if absent.
 #[derive(Debug, Clone)]
 pub struct HierarchyDiagram {
@@ -109,6 +112,28 @@ pub struct HierarchyDiagram {
     pub effect: Option<String>,
     pub view: HierarchyView,
     pub nodes: Vec<HierarchyNode>,
+}
+
+impl HierarchyDiagram {
+    /// The index of the node that `parent` of node `i` names: by `id`, else by `label`.
+    pub(crate) fn parent_of(&self, i: usize) -> Option<usize> {
+        let parent = self.nodes[i].parent.as_deref()?;
+        self.nodes
+            .iter()
+            .position(|n| n.id.as_deref() == Some(parent))
+            .or_else(|| self.nodes.iter().position(|n| n.label == parent))
+    }
+
+    /// The indexes of the nodes under each node, in the order they are declared.
+    pub(crate) fn children(&self) -> Vec<Vec<usize>> {
+        let mut children = vec![Vec::new(); self.nodes.len()];
+        for i in 0..self.nodes.len() {
+            if let Some(parent) = self.parent_of(i) {
+                children[parent].push(i);
+            }
+        }
+        children
+    }
 }
 
 /// An item placed inside a matrix quadrant. `quadrant` is the slot index 0–3
@@ -558,6 +583,7 @@ mod tests {
                 label: "CEO".to_string(),
                 id: None,
                 parent: None,
+                answer: None,
             }],
         };
         assert_eq!(d.view, HierarchyView::OrgChart);
