@@ -915,12 +915,11 @@ pub(crate) fn render(d: &SystemDiagram, theme: &Theme) -> String {
     let line = theme.layers.apex.to_hex();
 
     if let Some(title) = &d.title {
-        b.text(
+        b.title(
             scene.width / 2.0,
             scene.title_area / 2.0 + 10.0,
             title,
-            &theme.title_color.to_hex(),
-            theme.typography.title_size,
+            theme,
         );
     }
 

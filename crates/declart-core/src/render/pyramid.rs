@@ -53,13 +53,7 @@ pub fn render(diagram: &ItemsDiagram, theme: &Theme) -> String {
     let mut builder = SvgBuilder::new(canvas_width, canvas_height);
 
     if let Some(title) = &diagram.title {
-        builder.text(
-            CENTER_X,
-            title_height / 2.0,
-            title,
-            &theme.title_color.to_hex(),
-            theme.typography.title_size,
-        );
+        builder.title(CENTER_X, title_height / 2.0, title, theme);
     }
 
     for (i, item) in diagram.items.iter().enumerate() {

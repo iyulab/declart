@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- **A long title stays inside the picture.** Every kind drew its `title` on one line whatever its length, so on a narrow diagram a title of about forty letters ran past both edges and was clipped, with no diagnostic. A title wider than the canvas is now set a little smaller, then on two lines, and is cut with "…" only when that is still too long (`label_truncated`; `declart validate --strict` fails on it). `limits` gives a capacity for `title` in every kind. Titles that fitted are drawn as before.
+- **A `swimlane` actor's name stays inside its lane.** A long name ran over the next lane; it now wraps and shrinks, is reported when cut, and `limits` gives a capacity for `items[].actor`.
 - **A tier layer's leader line stops short of the label it points to.** The line ended exactly where the outside label's first glyph began, so it touched the letter; it now leaves a small gap, and the canvas that grows for such a label grows by the same amount.
 
 ## v0.25.0

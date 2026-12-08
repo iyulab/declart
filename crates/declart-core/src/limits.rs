@@ -22,10 +22,9 @@ pub const MAX_PROBED: usize = 120;
 
 /// How many characters of one script a slot takes before the engine steps in.
 ///
-/// `None` means the engine reports nothing up to [`MAX_PROBED`] characters. That is **not** a promise
-/// that any length fits: a slot the engine does not fit at all (a label of a `matrix` quadrant, a
-/// `venn` set, a `state` transition trigger) draws a long label past the picture and reports
-/// nothing, while a slot whose picture grows with the label (`tier` `pyramid`) really has no limit.
+/// `None` means the engine reports nothing up to [`MAX_PROBED`] characters: the slot holds more than
+/// that, or the picture grows with the label (a `tier` `pyramid` layer, a `state` transition trigger)
+/// and a longer one gives a wider picture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Capacity {
     /// The longest label shown at its usual size on one line; one more character is set smaller or
@@ -56,6 +55,22 @@ struct Slot {
     count: usize,
     reference: &'static str,
     build: Build,
+    /// For the diagram's title: how many labels `build` takes. They are fillers, and the one
+    /// label measured is the title.
+    title_over: Option<usize>,
+}
+
+impl Slot {
+    fn source(&self, view: &str, labels: &[String]) -> String {
+        match self.title_over {
+            None => (self.build)(view, labels),
+            Some(n) => {
+                let fillers: Vec<String> = (0..n).map(filler).collect();
+                let body = (self.build)(view, &fillers);
+                format!("title = \"{}\"\n{body}", labels[0])
+            }
+        }
+    }
 }
 
 /// Reports how long a label can be in each place it goes in `kind`, for `view` (omitted: the kind's
@@ -109,7 +124,7 @@ fn holds(
                 }
             })
             .collect();
-        let source = (slot.build)(view, &labels);
+        let source = slot.source(view, &labels);
         let diagram = parse(&source)
             .unwrap_or_else(|e| panic!("reference for {kind}/{view} {}: {e}", slot.path));
         let (_, diagnostics) = render_diagnosed(&diagram, &DEFAULT_THEME, None)
@@ -188,6 +203,17 @@ fn items(kind: &'static str) -> Build {
             s
         },
     }
+}
+
+fn actors(view: &str, labels: &[String]) -> String {
+    let mut s = header("flow", view);
+    for (i, label) in labels.iter().enumerate() {
+        s.push_str(&format!(
+            "[[items]]\nlabel = \"{}\"\nactor = \"{label}\"\n",
+            filler(10 + i)
+        ));
+    }
+    s
 }
 
 /// A hierarchy with `roots` (no parent) and `children` (under the first root). `org_chart` and
@@ -350,9 +376,16 @@ fn slots(kind: &str, view: &str) -> Vec<Slot> {
         count,
         reference,
         build,
+        title_over: None,
     };
-    match kind {
-        "flow" => vec![slot("items[].label", 3, "3 items", items("flow"))],
+    let mut slots = match kind {
+        "flow" => {
+            let mut slots = vec![slot("items[].label", 3, "3 items", items("flow"))];
+            if view == "swimlane" {
+                slots.push(slot("items[].actor", 2, "2 actors, 2 items", actors));
+            }
+            slots
+        }
         "tier" => vec![slot("items[].label", 3, "3 items", items("tier"))],
         "hierarchy" => {
             let fishbone = view == "fishbone";
@@ -422,5 +455,16 @@ fn slots(kind: &str, view: &str) -> Vec<Slot> {
             }),
         ],
         _ => Vec::new(),
+    };
+    // Every kind draws a title above the diagram; its room is the width the diagram takes.
+    if let Some(first) = slots.first() {
+        slots.push(Slot {
+            path: "title",
+            count: 1,
+            reference: first.reference,
+            build: first.build,
+            title_over: Some(first.count),
+        });
     }
+    slots
 }
