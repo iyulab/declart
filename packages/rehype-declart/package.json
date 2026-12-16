@@ -32,6 +32,7 @@
     "index.d.ts"
   ],
   "scripts": {
+    "prepack": "node ../copy-notices.mjs",
     "test": "node --test test.js"
   },
   "engines": {

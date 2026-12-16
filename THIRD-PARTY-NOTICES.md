@@ -10,7 +10,7 @@ The renderer embeds Noto Sans Regular, version 2.008, to measure and lay out tex
 Copyright 2015-2021 Google LLC. All Rights Reserved.
 
 Licensed under the SIL Open Font License, Version 1.1.
-The full license text is in `crates/declart-core/assets/fonts/OFL.txt`.
+The full license text is in `crates/declart-core/assets/fonts/OFL.txt` (`OFL.txt` in the npm packages).
 
 ## Rust crates
 

@@ -17,6 +17,8 @@
     }
   },
   "files": [
+    "THIRD-PARTY-NOTICES.md",
+    "OFL.txt",
     "index.js",
     "index.mjs",
     "index.d.ts",
@@ -25,6 +27,7 @@
     "wasm/declart_wasm_bg.wasm"
   ],
   "scripts": {
+    "prepack": "node ../copy-notices.mjs --renderer",
     "build": "wasm-pack build ../../crates/declart-wasm --target nodejs --out-dir ../../packages/declart-node/wasm"
   },
   "engines": {

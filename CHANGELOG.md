@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- **The npm packages carry their licence texts.** `@iyulab/declart`, `@iyulab/declart-web`, `rehype-declart` and `remark-declart` said MIT in `package.json` but shipped no `LICENSE`, so an application that bundles them had no text to put in its notices. Each now contains `LICENSE`; the two that carry the compiled renderer also contain `THIRD-PARTY-NOTICES.md` and `OFL.txt` for the crates and the font in it.
+
 ## v0.26.0
 
 Titles and names that stay inside the picture: a long `title` and a long `swimlane` actor are fitted and reported when cut, and a `tier` leader line no longer touches its label. `declart validate --strict` now fails on a title or an actor that had to be cut.
