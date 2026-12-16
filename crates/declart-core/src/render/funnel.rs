@@ -67,17 +67,12 @@ pub fn render(diagram: &ItemsDiagram, theme: &Theme) -> String {
         );
 
         let available_width = top_w.min(bot_w) * 0.85;
-        let mut font_size = theme.typography.label_size;
-        let text_width = font::measure_text(&item.label, font_size);
-        if text_width > available_width && available_width > 0.0 {
-            font_size =
-                (font_size * available_width / text_width).max(theme.typography.label_size_min);
-        }
-        let display_label = if font::measure_text(&item.label, font_size) > available_width {
-            font::truncate_text(&item.label, font_size, available_width)
-        } else {
-            item.label.clone()
-        };
+        let (display_label, font_size) = font::fit_one_line(
+            &item.label,
+            theme.typography.label_size,
+            theme.typography.label_size_min,
+            available_width,
+        );
 
         let is_bold = matches!(&item.emphasis, Some(Emphasis::Primary));
         builder.text_weighted(

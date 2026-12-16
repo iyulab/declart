@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- **Every label set smaller is reported (`label_shrunk`).** A `funnel` stage, a `concentric` or `pyramid` layer, a `matrix` axis, quadrant header or item and a `timeline` period were set smaller without a diagnostic, so `render_diagnosed` / `renderDetailed` returned nothing for a label drawn at 10px. Where shrinking is enough, the label is now always shown whole: rounding could cut one with "…" that fitted after the shrink. `limits` follows.
 - **`declart render -o picture.png` writes a PNG.** Without `--format` it wrote SVG under the `.png` name. `render` and `watch` now take the format from the extension of `--output`, and SVG when there is none or it is neither. `--format svg -o picture.png`, or the reverse, is an error.
 - **A long title stays inside the picture.** Every kind drew its `title` on one line whatever its length, so on a narrow diagram a title of about forty letters ran past both edges and was clipped, with no diagnostic. A title wider than the canvas is now set a little smaller, then on two lines, and is cut with "…" only when that is still too long (`label_truncated`; `declart validate --strict` fails on it). `limits` gives a capacity for `title` in every kind. Titles that fitted are drawn as before.
 - **A `swimlane` actor's name stays inside its lane.** A long name ran over the next lane; it now wraps and shrinks, is reported when cut, and `limits` gives a capacity for `items[].actor`.

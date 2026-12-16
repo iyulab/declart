@@ -151,6 +151,25 @@ pub fn fit_lines(
     (lines, size)
 }
 
+/// Fits `text` on one line of `max_width`: at `font_size` when it fits, else shrunk in proportion
+/// toward `min_size`, else cut short with "…" at `min_size`. For a slot with no room for a second
+/// line. Returns the text shown and the size it is set at, and records what was done to it.
+pub fn fit_one_line(text: &str, font_size: f32, min_size: f32, max_width: f32) -> (String, f32) {
+    let (bounded_text, was_cut) = bounded(text);
+    let width = measure_text(&bounded_text, font_size);
+    if max_width <= 0.0 || (width <= max_width && !was_cut) {
+        return (text.to_string(), font_size);
+    }
+    let min_size = min_size.min(font_size);
+    let size = font_size * (max_width / width).min(1.0);
+    if size < min_size || was_cut {
+        let size = size.max(min_size);
+        return (truncate_text(text, size, max_width), size);
+    }
+    diagnostic::record(DiagnosticCode::LabelShrunk, text);
+    (text.to_string(), size)
+}
+
 /// What [`fit_lines`] had to do to a label.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FitOutcome {

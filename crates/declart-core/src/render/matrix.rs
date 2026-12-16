@@ -102,16 +102,12 @@ pub fn render(diagram: &MatrixDiagram, theme: &Theme) -> String {
         } else {
             // Quadrant with items: label becomes a top header, items listed below.
             let header_w = (x2 - x1) * 0.9;
-            let mut header_fs = theme.typography.label_size;
-            let htw = font::measure_text(&quadrant.label, header_fs);
-            if htw > header_w && header_w > 0.0 {
-                header_fs = (header_fs * header_w / htw).max(theme.typography.label_size_min);
-            }
-            let header_label = if font::measure_text(&quadrant.label, header_fs) > header_w {
-                font::truncate_text(&quadrant.label, header_fs, header_w)
-            } else {
-                quadrant.label.clone()
-            };
+            let (header_label, header_fs) = font::fit_one_line(
+                &quadrant.label,
+                theme.typography.label_size,
+                theme.typography.label_size_min,
+                header_w,
+            );
             builder.text_weighted(
                 cx,
                 y1 + 18.0,
@@ -129,16 +125,12 @@ pub fn render(diagram: &MatrixDiagram, theme: &Theme) -> String {
             let avail = (x2 - x1) * 0.65;
             for (k, it) in cell_items.iter().enumerate() {
                 let row_y = items_top + step * (k as f32 + 0.5);
-                let mut fs = item_fs_base;
-                let tw = font::measure_text(&it.label, fs);
-                if tw > avail && avail > 0.0 {
-                    fs = (fs * avail / tw).max(theme.typography.label_size_min);
-                }
-                let label = if font::measure_text(&it.label, fs) > avail {
-                    font::truncate_text(&it.label, fs, avail)
-                } else {
-                    it.label.clone()
-                };
+                let (label, fs) = font::fit_one_line(
+                    &it.label,
+                    item_fs_base,
+                    theme.typography.label_size_min,
+                    avail,
+                );
                 let is_bold = matches!(&it.emphasis, Some(Emphasis::Primary));
                 builder.text_weighted(cx, row_y, &label, &text_color.to_hex(), fs, is_bold);
                 // Status marker in a left-margin column, aligned to the item row.
@@ -163,16 +155,7 @@ pub fn render(diagram: &MatrixDiagram, theme: &Theme) -> String {
 
     // X-axis: centered label with scale/truncation + Low/High direction indicators
     let x_avail = grid_w * AXIS_NAME_SHARE;
-    let mut x_fs = AXIS_LABEL_SIZE;
-    let xtw = font::measure_text(&diagram.x_axis, x_fs);
-    if xtw > x_avail && x_avail > 0.0 {
-        x_fs = (x_fs * x_avail / xtw).max(9.0);
-    }
-    let x_label = if font::measure_text(&diagram.x_axis, x_fs) > x_avail {
-        font::truncate_text(&diagram.x_axis, x_fs, x_avail)
-    } else {
-        diagram.x_axis.clone()
-    };
+    let (x_label, x_fs) = font::fit_one_line(&diagram.x_axis, AXIS_LABEL_SIZE, 9.0, x_avail);
     builder.text(
         (grid_left + grid_right) / 2.0,
         x_label_y,
@@ -206,16 +189,7 @@ pub fn render(diagram: &MatrixDiagram, theme: &Theme) -> String {
 
     // Y-axis: rotated label with scale/truncation + Low/High at grid edges
     let y_avail = grid_h * AXIS_NAME_SHARE;
-    let mut y_fs = AXIS_LABEL_SIZE;
-    let ytw = font::measure_text(&diagram.y_axis, y_fs);
-    if ytw > y_avail && y_avail > 0.0 {
-        y_fs = (y_fs * y_avail / ytw).max(9.0);
-    }
-    let y_label = if font::measure_text(&diagram.y_axis, y_fs) > y_avail {
-        font::truncate_text(&diagram.y_axis, y_fs, y_avail)
-    } else {
-        diagram.y_axis.clone()
-    };
+    let (y_label, y_fs) = font::fit_one_line(&diagram.y_axis, AXIS_LABEL_SIZE, 9.0, y_avail);
     builder.text_rotated(y_label_x, y_label_y, &y_label, label_color, y_fs, -90.0);
     let y_end_max = grid_h * AXIS_END_SHARE;
     if let Some(low) = &diagram.y_low {

@@ -74,12 +74,12 @@ pub fn render(diagram: &ItemsDiagram, theme: &Theme) -> String {
         let available = 2.0 * half;
 
         // Shrink to fit, then truncate as a last resort (no leader lines — they would cross rings).
-        let mut font_size = theme.typography.label_size;
-        let measured = font::measure_text(&item.label, font_size);
-        if available > 0.0 && measured > available {
-            font_size = (font_size * available / measured).max(theme.typography.label_size_min);
-        }
-        let label = font::truncate_text(&item.label, font_size, available);
+        let (label, font_size) = font::fit_one_line(
+            &item.label,
+            theme.typography.label_size,
+            theme.typography.label_size_min,
+            available,
+        );
 
         let color = layer_color(i, &item.emphasis);
         let text_color = &theme.text_on(&color);

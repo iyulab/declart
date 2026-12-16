@@ -495,17 +495,12 @@ fn start_day(date: &str) -> i64 {
 
 /// Shrinks a label toward the theme minimum, then truncates it, to fit `available` px.
 fn fit_label(label: &str, theme: &Theme, available: f32) -> (String, f32) {
-    let mut fs = theme.typography.label_size;
-    let tw = font::measure_text(label, fs);
-    if tw > available && available > 0.0 {
-        fs = (fs * available / tw).max(theme.typography.label_size_min);
-    }
-    let display = if font::measure_text(label, fs) > available {
-        font::truncate_text(label, fs, available)
-    } else {
-        label.to_string()
-    };
-    (display, fs)
+    font::fit_one_line(
+        label,
+        theme.typography.label_size,
+        theme.typography.label_size_min,
+        available,
+    )
 }
 
 /// Horizontal room a status marker takes beside a label (zero when no marker is drawn).

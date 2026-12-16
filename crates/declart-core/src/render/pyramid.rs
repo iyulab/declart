@@ -134,24 +134,12 @@ pub fn render(diagram: &ItemsDiagram, theme: &Theme) -> String {
             let marker_cx = text_x + text_w / 2.0 + MARKER_GAP + status::STATUS_MARKER_R;
             status::draw_marker_at(&mut builder, &item.status, marker_cx, center_y, theme);
         } else {
-            let mut font_size = theme.typography.label_size;
-            if available_width > 0.0 {
-                let text_width = font::measure_text(&item.label, font_size);
-                if text_width > available_width {
-                    font_size = (font_size * available_width / text_width)
-                        .max(theme.typography.label_size_min);
-                }
-            }
-            let label = if available_width > 0.0 {
-                let tw = font::measure_text(&item.label, font_size);
-                if tw > available_width {
-                    truncate_label(&item.label, available_width, font_size)
-                } else {
-                    item.label.clone()
-                }
-            } else {
-                item.label.clone()
-            };
+            let (label, font_size) = font::fit_one_line(
+                &item.label,
+                theme.typography.label_size,
+                theme.typography.label_size_min,
+                available_width,
+            );
 
             let is_bold = matches!(&item.emphasis, Some(Emphasis::Primary));
             // The label and its marker are centred together.
@@ -181,24 +169,6 @@ fn needs_leader_line(label: &str, mid_width: f32, marker_w: f32, theme: &Theme) 
         return marker_w > 0.0;
     }
     font::measure_text(label, theme.typography.label_size_min) > available
-}
-
-fn truncate_label(label: &str, available_width: f32, font_size: f32) -> String {
-    crate::diagnostic::record(crate::diagnostic::DiagnosticCode::LabelTruncated, label);
-    let ellipsis = "…";
-    let ellipsis_w = font::measure_text(ellipsis, font_size);
-    let max_w = (available_width - ellipsis_w).max(0.0);
-    let mut result = String::new();
-    let mut acc = 0.0f32;
-    for c in label.chars() {
-        let cw = font::measure_text(&c.to_string(), font_size);
-        if acc + cw > max_w {
-            break;
-        }
-        result.push(c);
-        acc += cw;
-    }
-    format!("{}{}", result, ellipsis)
 }
 
 #[cfg(test)]
