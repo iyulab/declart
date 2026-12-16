@@ -20,8 +20,6 @@
 
 - **Every label set smaller is reported (`label_shrunk`).** A `funnel` stage, a `concentric` or `pyramid` layer, a `matrix` axis, quadrant header or item and a `timeline` period were set smaller without a diagnostic, so `render_diagnosed` / `renderDetailed` returned nothing for a label drawn at 10px. Where shrinking is enough, the label is now always shown whole: rounding could cut one with "…" that fitted after the shrink. `limits` follows.
 - **`declart render -o picture.png` writes a PNG.** Without `--format` it wrote SVG under the `.png` name. `render` and `watch` now take the format from the extension of `--output`, and SVG when there is none or it is neither. `--format svg -o picture.png`, or the reverse, is an error.
-- **A long title stays inside the picture.** Every kind drew its `title` on one line whatever its length, so on a narrow diagram a title of about forty letters ran past both edges and was clipped, with no diagnostic. A title wider than the canvas is now set a little smaller, then on two lines, and is cut with "…" only when that is still too long (`label_truncated`; `declart validate --strict` fails on it). `limits` gives a capacity for `title` in every kind. Titles that fitted are drawn as before.
-- **A `swimlane` actor's name stays inside its lane.** A long name ran over the next lane; it now wraps and shrinks, is reported when cut, and `limits` gives a capacity for `items[].actor`.
 - **Labels are set at one size across the kinds, and wrap before they shrink or are cut.** `hub_spoke`, `cycle`, `mind_map`, `fishbone`, `timeline` milestones and `comparison` cells kept a label on one line, so a label of a few words was set at 10px and cut with "…" in a box with room for two lines. They now wrap like the other kinds, at the theme's label size (a fishbone's contributing causes and the cells of a `comparison` were smaller). `matrix` axis ends and `timeline` dates are 12px instead of 9 and 10. A word slightly too wide for its box is set a little smaller instead of being split between two lines, in every kind that wraps.
 - **A fishbone's contributing causes no longer overlap each other.** Three under one cause were drawn over one another, and with many causes the boxes were too. Each now has its own line; branches are as long and as far apart as their labels need, and the canvas follows. The labels also take the theme's text color, so they can be read on a dark page.
 - **`timeline` labels and dates do not run into each other.** Milestones close together had their labels and dates drawn over one another. A label now takes the free side of the axis, or a higher row on a leader line; dates stack in rows below the axis.
@@ -33,6 +31,23 @@
 - **`mind_map` boxes no longer overlap when there are many branches** — the rings move apart until they do not.
 - **`system` links and their labels no longer run through the title.**
 - **Korean and Japanese text is drawn in a sans-serif font.** The SVG named only Noto Sans, which has no Hangul or kana, so the viewer picked any font that has them, and `--format png` often ended in a serif. A picture with Hangul or kana now names the fonts of that script too (Noto Sans KR / JP, Noto Sans CJK, Apple SD Gothic Neo, Hiragino Sans, Malgun Gothic, Yu Gothic, Meiryo), and PNG export follows the list. Ideographs alone do not say which language they are in, so that choice is still the viewer's. `font-family` is now written once, on the root `<svg>`, instead of on every `<text>`.
+
+## v0.26.1
+
+The npm packages ship the licence texts they name. The renderer is unchanged.
+
+### Fixed
+
+- **The npm packages carry their licence texts.** `@iyulab/declart`, `@iyulab/declart-web`, `rehype-declart` and `remark-declart` said MIT in `package.json` but shipped no `LICENSE`, so an application that bundles them had no text to put in its notices. Each now contains `LICENSE`; the two that carry the compiled renderer also contain `THIRD-PARTY-NOTICES.md` and `OFL.txt` for the crates and the font in it.
+
+## v0.26.0
+
+Titles and names that stay inside the picture: a long `title` and a long `swimlane` actor are fitted and reported when cut, and a `tier` leader line no longer touches its label. `declart validate --strict` now fails on a title or an actor that had to be cut.
+
+### Fixed
+
+- **A long title stays inside the picture.** Every kind drew its `title` on one line whatever its length, so on a narrow diagram a title of about forty letters ran past both edges and was clipped, with no diagnostic. A title wider than the canvas is now set a little smaller, then on two lines, and is cut with "…" only when that is still too long (`label_truncated`; `declart validate --strict` fails on it). `limits` gives a capacity for `title` in every kind. Titles that fitted are drawn as before.
+- **A `swimlane` actor's name stays inside its lane.** A long name ran over the next lane; it now wraps and shrinks, is reported when cut, and `limits` gives a capacity for `items[].actor`.
 - **A tier layer's leader line stops short of the label it points to.** The line ended exactly where the outside label's first glyph began, so it touched the letter; it now leaves a small gap, and the canvas that grows for such a label grows by the same amount.
 
 ## v0.25.0

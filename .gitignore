@@ -10,6 +10,9 @@ docs/src/kinds/
 crates/declart-wasm/pkg/
 packages/declart-node/wasm/
 packages/declart-web/wasm/
+packages/*/LICENSE
+packages/*/THIRD-PARTY-NOTICES.md
+packages/*/OFL.txt
 docs/src/playground/wasm/
 .playwright-mcp/
 .serena/
