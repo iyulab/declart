@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.26.1
+
+The npm packages ship the licence texts they name. The renderer is unchanged.
 
 ### Fixed
 
