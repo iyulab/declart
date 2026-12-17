@@ -1,6 +1,7 @@
 use std::f32::consts::PI;
 
 use crate::model::{Emphasis, ItemsDiagram};
+use crate::render::frame::{Bounds, Frame};
 use crate::render::{font, status, svg::SvgBuilder, theme::Theme};
 
 const NODE_W: f32 = 110.0;
@@ -19,8 +20,7 @@ fn rect_clip(ux: f32, uy: f32, hw: f32, hh: f32) -> f32 {
     };
     tx.min(ty)
 }
-const PADDING: f32 = 30.0;
-const TITLE_AREA: f32 = 50.0;
+const LABEL_INSET: f32 = 5.0; // space kept above and below the lines of a label
 const ARROW_SHAFT: f32 = 3.0;
 const ARROW_HEAD_SIZE: f32 = 12.0;
 
@@ -36,29 +36,28 @@ pub fn render(diagram: &ItemsDiagram, theme: &Theme) -> String {
     };
     let radius = f32::max(130.0, min_radius * 1.15);
 
-    let diagram_size = 2.0 * (radius + node_half_diag + PADDING);
-    let title_h = if diagram.title.is_some() {
-        TITLE_AREA
-    } else {
-        PADDING
-    };
-    let canvas_w = diagram_size;
-    let canvas_h = diagram_size + title_h;
-    let cx = canvas_w / 2.0;
-    let cy = title_h + diagram_size / 2.0;
-
-    let mut builder = SvgBuilder::new(canvas_w, canvas_h);
-
-    if let Some(title) = &diagram.title {
-        builder.title(canvas_w / 2.0, TITLE_AREA / 2.0, title, theme);
-    }
-
-    let centers: Vec<(f32, f32)> = (0..n)
+    let offsets: Vec<(f32, f32)> = (0..n)
         .map(|i| {
             let angle = -PI / 2.0 + 2.0 * PI * i as f32 / n_f;
-            (cx + radius * angle.cos(), cy + radius * angle.sin())
+            (radius * angle.cos(), radius * angle.sin())
         })
         .collect();
+
+    let mut content = Bounds::empty();
+    for &offset in &offsets {
+        content.add_centered(offset, NODE_W, NODE_H);
+    }
+    let frame = Frame::around(content, diagram.title.as_deref(), theme);
+    let centers: Vec<(f32, f32)> = offsets
+        .iter()
+        .map(|(x, y)| (frame.dx + x, frame.dy + y))
+        .collect();
+
+    let mut builder = SvgBuilder::new(frame.width, frame.height);
+
+    if let Some(title) = &diagram.title {
+        builder.title(frame.width / 2.0, Frame::TITLE_Y, title, theme);
+    }
 
     for i in 0..n {
         let next = (i + 1) % n;
@@ -136,27 +135,21 @@ pub fn render(diagram: &ItemsDiagram, theme: &Theme) -> String {
             stroke_width,
         );
 
-        let available_width = NODE_W * 0.85;
-        let mut font_size = theme.typography.label_size;
-        let text_width = font::measure_text(&item.label, font_size);
-        if text_width > available_width && available_width > 0.0 {
-            font_size =
-                (font_size * available_width / text_width).max(theme.typography.label_size_min);
-        }
-        let display_label = if font::measure_text(&item.label, font_size) > available_width {
-            font::truncate_text(&item.label, font_size, available_width)
-        } else {
-            item.label.clone()
-        };
-
+        let (lines, font_size) = font::fit_lines(
+            &item.label,
+            theme.typography.label_size,
+            theme.typography.label_size_min,
+            NODE_W * 0.85,
+            NODE_H - 2.0 * LABEL_INSET,
+        );
         let is_bold = matches!(&item.emphasis, Some(Emphasis::Primary));
-        builder.text_weighted(
+        builder.text_lines(
             nx,
             ny,
-            &display_label,
+            &lines,
             &text_color.to_hex(),
             font_size,
-            is_bold,
+            Some(is_bold),
         );
 
         status::draw_marker(

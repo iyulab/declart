@@ -239,6 +239,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 |-------|------|----------|------------------|
 | `kind` | enum | yes | `system` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 
 **`groups`** — 0 to 6 elements
 

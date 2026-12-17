@@ -1,0 +1,47 @@
+kind = "fields"
+title = "TCP 헤더 (비트)"
+word = 32
+
+[[fields]]
+label = "송신 포트"
+length = 16
+
+[[fields]]
+label = "수신 포트"
+length = 16
+
+[[fields]]
+label = "순서 번호"
+length = 32
+
+[[fields]]
+label = "확인 응답 번호"
+length = 32
+
+[[fields]]
+label = "헤더 길이"
+length = 4
+
+[[fields]]
+label = "예약"
+length = 6
+emphasis = "secondary"
+
+[[fields]]
+label = "제어 비트"
+length = 6
+
+[[fields]]
+label = "윈도우 크기"
+length = 16
+
+[[fields]]
+label = "체크섬"
+length = 16
+
+[[fields]]
+label = "긴급 포인터"
+length = 16
+
+[[fields]]
+label = "옵션"

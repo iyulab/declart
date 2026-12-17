@@ -7,8 +7,8 @@
     { "label": "AI/ML" }
   ],
   "rows": [
-    { "label": "AWS", "Compute": "EC2", "Storage": "S3" },
-    { "label": "Azure", "Compute": "VMs" },
-    { "label": "GCP", "AI/ML": "Vertex AI" }
+    { "label": "AWS", "cells": ["EC2", "S3", ""] },
+    { "label": "Azure", "cells": ["VMs", "", ""] },
+    { "label": "GCP", "cells": ["", "", "Vertex AI"] }
   ]
 }

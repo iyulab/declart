@@ -117,15 +117,22 @@ pub const LINE_HEIGHT: f32 = 1.2;
 /// Most lines a label is set on before it is truncated.
 const MAX_LINES: usize = 3;
 
-/// Smallest fraction of the label size a label is shrunk to stay on one line before it wraps.
+/// Smallest fraction of the label size that does not look smaller beside a label at full size. A
+/// label that needs no more than this stays on one line.
+const UNNOTICED_SHRINK: f32 = 0.92;
+
+/// Smallest fraction of the label size a label is shrunk to stay on one line when it cannot wrap at
+/// full size, and to keep its longest word in one piece before that is split.
 const ONE_LINE_SHRINK: f32 = 0.85;
 
 /// Size step tried between `font_size` and `min_size`.
 const SIZE_STEP: f32 = 0.5;
 
 /// Fits `text` into a `max_width` × `max_height` box: one line at `font_size` when it fits,
-/// or one line shrunk in proportion when that keeps at least 85% of `font_size`;
-/// otherwise wrapped onto as many lines as the box holds (at most three), shrinking toward
+/// or one line shrunk in proportion when that keeps at least 92% of `font_size`;
+/// otherwise wrapped at `font_size` onto as many lines as the box holds (at most three). When that
+/// does not fit or splits a word, a shrink to 85% that keeps the label on one line or the word in
+/// one piece comes first, and then shrinking toward
 /// `min_size` only when wrapping alone is not enough. At `min_size` the last line that fits
 /// is truncated with "…". Returns the lines and the size they are set at.
 pub fn fit_lines(
@@ -142,6 +149,25 @@ pub fn fit_lines(
         FitOutcome::Truncated => diagnostic::record(DiagnosticCode::LabelTruncated, text),
     }
     (lines, size)
+}
+
+/// Fits `text` on one line of `max_width`: at `font_size` when it fits, else shrunk in proportion
+/// toward `min_size`, else cut short with "…" at `min_size`. For a slot with no room for a second
+/// line. Returns the text shown and the size it is set at, and records what was done to it.
+pub fn fit_one_line(text: &str, font_size: f32, min_size: f32, max_width: f32) -> (String, f32) {
+    let (bounded_text, was_cut) = bounded(text);
+    let width = measure_text(&bounded_text, font_size);
+    if max_width <= 0.0 || (width <= max_width && !was_cut) {
+        return (text.to_string(), font_size);
+    }
+    let min_size = min_size.min(font_size);
+    let size = font_size * (max_width / width).min(1.0);
+    if size < min_size || was_cut {
+        let size = size.max(min_size);
+        return (truncate_text(text, size, max_width), size);
+    }
+    diagnostic::record(DiagnosticCode::LabelShrunk, text);
+    (text.to_string(), size)
 }
 
 /// What [`fit_lines`] had to do to a label.
@@ -184,12 +210,27 @@ fn fit(
         return (vec![text.to_string()], font_size, FitOutcome::AsIs);
     }
     let min_size = min_size.min(font_size);
-    // A label that needs only a slight shrink stays on one line.
+    let widest_word = break_tokens(text)
+        .iter()
+        .map(|word| measure_text(word.trim_end(), font_size))
+        .fold(0.0, f32::max);
+    // Wrapping at full size beats a shrink that shows beside labels at full size.
+    let wraps_whole = widest_word <= max_width
+        && wrap(text, font_size, max_width).len() <= lines_that_fit(font_size, max_height);
+    let least = if wraps_whole {
+        UNNOTICED_SHRINK
+    } else {
+        ONE_LINE_SHRINK
+    };
     let one_line_size = font_size * max_width / width;
-    if one_line_size >= (font_size * ONE_LINE_SHRINK).max(min_size) {
+    if one_line_size >= (font_size * least).max(min_size) {
         return (vec![text.to_string()], one_line_size, FitOutcome::Shrunk);
     }
+    let whole_word_size = 0.999 * font_size * max_width / widest_word;
     let mut size = font_size;
+    if widest_word > max_width && whole_word_size >= (font_size * ONE_LINE_SHRINK).max(min_size) {
+        size = whole_word_size;
+    }
     loop {
         let room = lines_that_fit(size, max_height);
         let lines = wrap(text, size, max_width);
@@ -292,6 +333,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_word_slightly_too_wide_is_set_smaller_instead_of_split() {
+        let width = measure_text("Manufacturing", 14.0) * 0.95;
+        let (lines, size) = fit_lines("Manufacturing execution", 14.0, 10.0, width, 40.0);
+        assert_eq!(lines, ["Manufacturing", "execution"]);
+        assert!((14.0 * 0.85..14.0).contains(&size), "set at {size}");
+        // NEGATIVE: a word far too wide is still split rather than set tiny.
+        let (lines, size) = fit_lines("Manufacturing", 14.0, 10.0, width * 0.6, 60.0);
+        assert_eq!(lines.len(), 2);
+        assert_eq!(size, 14.0);
+    }
+
+    #[test]
     fn fit_lines_keeps_a_fitting_label_on_one_line() {
         assert_eq!(
             fit_lines("Plan", 14.0, 10.0, 200.0, 44.0),
@@ -305,6 +358,18 @@ mod tests {
         let (lines, size) = fit_lines("Receive Confirmation", 14.0, 10.0, w * 0.92, 40.0);
         assert_eq!(lines, vec!["Receive Confirmation".to_string()]);
         assert!((size - 14.0 * 0.92).abs() < 1e-3, "{}", size);
+    }
+
+    #[test]
+    fn fit_lines_wraps_at_full_size_rather_than_shrink_visibly() {
+        let w = measure_text("Receive Confirmation", 14.0) * 0.88;
+        let (lines, size) = fit_lines("Receive Confirmation", 14.0, 10.0, w, 40.0);
+        assert_eq!(lines, ["Receive", "Confirmation"]);
+        assert_eq!(size, 14.0);
+        // NEGATIVE: with room for one line only, the label is still set smaller, not cut.
+        let (lines, size) = fit_lines("Receive Confirmation", 14.0, 10.0, w, 20.0);
+        assert_eq!(lines, ["Receive Confirmation"]);
+        assert!((size - 14.0 * 0.88).abs() < 1e-3, "{size}");
     }
 
     #[test]

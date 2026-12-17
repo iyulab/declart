@@ -5,10 +5,12 @@ const CANVAS_SIZE: f32 = 500.0;
 const TITLE_AREA: f32 = 50.0;
 const PADDING: f32 = 50.0;
 const AXIS_LABEL_SIZE: f32 = 13.0;
-const AXIS_DIRECTION_SIZE: f32 = 9.0;
+const AXIS_DIRECTION_SIZE: f32 = 12.0;
 const AXIS_LINE_W: f32 = 2.0;
 /// Share of an axis's length one end name may take — two ends and the axis name fit side by side.
-const AXIS_END_SHARE: f32 = 0.15;
+const AXIS_END_SHARE: f32 = 0.18;
+/// Share of an axis's length its name may take, between the two ends.
+const AXIS_NAME_SHARE: f32 = 0.6;
 
 /// An axis end name cut to `max_width`, and the width it takes.
 fn axis_end(text: &str, max_width: f32) -> (String, f32) {
@@ -100,16 +102,12 @@ pub fn render(diagram: &MatrixDiagram, theme: &Theme) -> String {
         } else {
             // Quadrant with items: label becomes a top header, items listed below.
             let header_w = (x2 - x1) * 0.9;
-            let mut header_fs = theme.typography.label_size;
-            let htw = font::measure_text(&quadrant.label, header_fs);
-            if htw > header_w && header_w > 0.0 {
-                header_fs = (header_fs * header_w / htw).max(theme.typography.label_size_min);
-            }
-            let header_label = if font::measure_text(&quadrant.label, header_fs) > header_w {
-                font::truncate_text(&quadrant.label, header_fs, header_w)
-            } else {
-                quadrant.label.clone()
-            };
+            let (header_label, header_fs) = font::fit_one_line(
+                &quadrant.label,
+                theme.typography.label_size,
+                theme.typography.label_size_min,
+                header_w,
+            );
             builder.text_weighted(
                 cx,
                 y1 + 18.0,
@@ -127,16 +125,12 @@ pub fn render(diagram: &MatrixDiagram, theme: &Theme) -> String {
             let avail = (x2 - x1) * 0.65;
             for (k, it) in cell_items.iter().enumerate() {
                 let row_y = items_top + step * (k as f32 + 0.5);
-                let mut fs = item_fs_base;
-                let tw = font::measure_text(&it.label, fs);
-                if tw > avail && avail > 0.0 {
-                    fs = (fs * avail / tw).max(theme.typography.label_size_min);
-                }
-                let label = if font::measure_text(&it.label, fs) > avail {
-                    font::truncate_text(&it.label, fs, avail)
-                } else {
-                    it.label.clone()
-                };
+                let (label, fs) = font::fit_one_line(
+                    &it.label,
+                    item_fs_base,
+                    theme.typography.label_size_min,
+                    avail,
+                );
                 let is_bold = matches!(&it.emphasis, Some(Emphasis::Primary));
                 builder.text_weighted(cx, row_y, &label, &text_color.to_hex(), fs, is_bold);
                 // Status marker in a left-margin column, aligned to the item row.
@@ -160,17 +154,8 @@ pub fn render(diagram: &MatrixDiagram, theme: &Theme) -> String {
     let y_label_y = (grid_top + grid_bottom) / 2.0;
 
     // X-axis: centered label with scale/truncation + Low/High direction indicators
-    let x_avail = grid_w * 0.7;
-    let mut x_fs = AXIS_LABEL_SIZE;
-    let xtw = font::measure_text(&diagram.x_axis, x_fs);
-    if xtw > x_avail && x_avail > 0.0 {
-        x_fs = (x_fs * x_avail / xtw).max(9.0);
-    }
-    let x_label = if font::measure_text(&diagram.x_axis, x_fs) > x_avail {
-        font::truncate_text(&diagram.x_axis, x_fs, x_avail)
-    } else {
-        diagram.x_axis.clone()
-    };
+    let x_avail = grid_w * AXIS_NAME_SHARE;
+    let (x_label, x_fs) = font::fit_one_line(&diagram.x_axis, AXIS_LABEL_SIZE, 9.0, x_avail);
     builder.text(
         (grid_left + grid_right) / 2.0,
         x_label_y,
@@ -179,7 +164,7 @@ pub fn render(diagram: &MatrixDiagram, theme: &Theme) -> String {
         x_fs,
     );
     // An axis end is named only when the declaration names it; each name sits at its end of the
-    // axis, inside the grid's span, and is cut with "…" past a sixth of the axis length.
+    // axis, inside the grid's span, and is cut with "…" past AXIS_END_SHARE of the axis length.
     let x_end_max = grid_w * AXIS_END_SHARE;
     if let Some(low) = &diagram.x_low {
         let (text, w) = axis_end(low, x_end_max);
@@ -203,17 +188,8 @@ pub fn render(diagram: &MatrixDiagram, theme: &Theme) -> String {
     }
 
     // Y-axis: rotated label with scale/truncation + Low/High at grid edges
-    let y_avail = grid_h * 0.7;
-    let mut y_fs = AXIS_LABEL_SIZE;
-    let ytw = font::measure_text(&diagram.y_axis, y_fs);
-    if ytw > y_avail && y_avail > 0.0 {
-        y_fs = (y_fs * y_avail / ytw).max(9.0);
-    }
-    let y_label = if font::measure_text(&diagram.y_axis, y_fs) > y_avail {
-        font::truncate_text(&diagram.y_axis, y_fs, y_avail)
-    } else {
-        diagram.y_axis.clone()
-    };
+    let y_avail = grid_h * AXIS_NAME_SHARE;
+    let (y_label, y_fs) = font::fit_one_line(&diagram.y_axis, AXIS_LABEL_SIZE, 9.0, y_avail);
     builder.text_rotated(y_label_x, y_label_y, &y_label, label_color, y_fs, -90.0);
     let y_end_max = grid_h * AXIS_END_SHARE;
     if let Some(low) = &diagram.y_low {
@@ -250,6 +226,7 @@ mod tests {
 
     fn make_diagram(title: Option<&str>) -> MatrixDiagram {
         MatrixDiagram {
+            lang: None,
             title: title.map(String::from),
             x_axis: "Importance".to_string(),
             y_axis: "Urgency".to_string(),
@@ -366,6 +343,7 @@ mod tests {
     #[test]
     fn render_primary_quadrant_has_stroke_and_bold() {
         let d = MatrixDiagram {
+            lang: None,
             title: None,
             x_axis: "X".to_string(),
             y_axis: "Y".to_string(),
@@ -412,6 +390,7 @@ mod tests {
     fn render_quadrant_status_emits_marker() {
         use crate::model::Status;
         let d = MatrixDiagram {
+            lang: None,
             title: None,
             x_axis: "X".to_string(),
             y_axis: "Y".to_string(),
@@ -454,6 +433,7 @@ mod tests {
     fn render_items_placed_in_quadrants() {
         use crate::model::{MatrixItem, Status};
         let d = MatrixDiagram {
+            lang: None,
             title: None,
             x_axis: "Share".to_string(),
             y_axis: "Growth".to_string(),
@@ -510,9 +490,10 @@ mod tests {
 
     #[test]
     fn render_long_axis_labels_do_not_overflow() {
-        // grid_w ≈ 425px. x_avail = 425 * 0.7 = 297.5. A 50-char label at 13px ≈ 350px → must scale/truncate.
+        // grid_w ≈ 425px. x_avail = 425 * 0.6 = 255. A 50-char label at 13px ≈ 350px → must scale/truncate.
         let long_label = "Return on Investment vs Market Capitalization Rate";
         let d = MatrixDiagram {
+            lang: None,
             title: None,
             x_axis: long_label.to_string(),
             y_axis: long_label.to_string(),

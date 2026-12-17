@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use declart_core::render::Theme;
 use declart_core::{Diagram, HierarchyView};
 use std::fs;
@@ -35,9 +35,9 @@ enum Commands {
         /// Leave the backdrop unpainted so the page shows through
         #[arg(long)]
         transparent: bool,
-        /// Output format [svg, png]
-        #[arg(long, default_value = "svg")]
-        format: String,
+        /// Output format [default: the extension of --output, else svg]
+        #[arg(long)]
+        format: Option<Format>,
         /// Write output to stdout instead of file
         #[arg(long)]
         stdout: bool,
@@ -55,7 +55,7 @@ enum Commands {
     },
     /// Show how long a label can be in each place it goes in a diagram kind
     Limits {
-        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state
+        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state, system, stack, fields
         kind: String,
         /// View of the kind [default: the kind's first view]
         #[arg(long)]
@@ -63,7 +63,7 @@ enum Commands {
     },
     /// Show what a declaration of a diagram kind may contain: fields, values, counts and rules
     Schema {
-        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state
+        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state, system, stack, fields
         kind: String,
         /// View of the kind [default: what a declaration without `view` is read as]
         #[arg(long)]
@@ -71,7 +71,7 @@ enum Commands {
     },
     /// Print a starter TOML declaration for a diagram kind
     Init {
-        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state
+        /// Diagram kind: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state, system, stack, fields
         kind: String,
     },
     /// Watch a file and re-render on every change
@@ -90,10 +90,43 @@ enum Commands {
         /// Leave the backdrop unpainted so the page shows through
         #[arg(long)]
         transparent: bool,
-        /// Output format [svg, png]
-        #[arg(long, default_value = "svg")]
-        format: String,
+        /// Output format [default: the extension of --output, else svg]
+        #[arg(long)]
+        format: Option<Format>,
     },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum Format {
+    Svg,
+    Png,
+}
+
+impl Format {
+    fn extension(self) -> &'static str {
+        match self {
+            Format::Svg => "svg",
+            Format::Png => "png",
+        }
+    }
+
+    /// The format to write: the one asked for, else the one the output file's extension names,
+    /// else SVG. Asking for one and naming the file after the other is an error — the file would
+    /// hold something its name denies.
+    fn resolve(asked: Option<Format>, output: Option<&Path>) -> Result<Format> {
+        let named = output
+            .and_then(Path::extension)
+            .and_then(|ext| Format::from_str(&ext.to_string_lossy(), true).ok());
+        match (asked, named, output) {
+            (Some(asked), Some(named), Some(output)) if asked != named => anyhow::bail!(
+                "`--format {}` does not match the output file {}\n  = hint: Leave out `--format` to write what the extension says, or name the file `.{}`",
+                asked.extension(),
+                output.display(),
+                asked.extension()
+            ),
+            _ => Ok(asked.or(named).unwrap_or(Format::Svg)),
+        }
+    }
 }
 
 fn main() {
@@ -117,6 +150,8 @@ fn run() -> Result<()> {
             stdout,
             strict,
         } => {
+            // Nothing is written to `--output` with `--stdout`, so its name says nothing.
+            let format = Format::resolve(format, output.as_deref().filter(|_| !stdout))?;
             let theme = resolve_theme(&theme_name, transparent)?;
             let content = fs::read_to_string(&input)
                 .with_context(|| format!("failed to read {}", input.display()))?;
@@ -126,12 +161,11 @@ fn run() -> Result<()> {
             if strict {
                 require_labels_fit(&diagram, &theme, &input)?;
             }
-            let bytes = render_to_bytes(&diagram, &theme, width, &format)?;
+            let bytes = render_to_bytes(&diagram, &theme, width, format)?;
             if stdout {
                 std::io::stdout().write_all(&bytes)?;
             } else {
-                let ext = if format == "png" { "png" } else { "svg" };
-                let out_path = output.unwrap_or_else(|| input.with_extension(ext));
+                let out_path = output.unwrap_or_else(|| input.with_extension(format.extension()));
                 fs::write(&out_path, &bytes)
                     .with_context(|| format!("failed to write {}", out_path.display()))?;
             }
@@ -190,12 +224,12 @@ fn run() -> Result<()> {
             transparent,
             format,
         } => {
+            let format = Format::resolve(format, output.as_deref())?;
             let theme = resolve_theme(&theme_name, transparent)?;
-            let ext = if format == "png" { "png" } else { "svg" };
-            let out_path = output.unwrap_or_else(|| input.with_extension(ext));
+            let out_path = output.unwrap_or_else(|| input.with_extension(format.extension()));
 
             // Initial render
-            render_bytes(&input, &theme, width, &format).and_then(|bytes| {
+            render_bytes(&input, &theme, width, format).and_then(|bytes| {
                 fs::write(&out_path, &bytes)
                     .with_context(|| format!("failed to write {}", out_path.display()))
             })?;
@@ -224,7 +258,7 @@ fn run() -> Result<()> {
                         while rx.try_recv().is_ok() {}
 
                         eprint!("[declart] rebuilding ...");
-                        match render_bytes(&input, &theme, width, &format).and_then(|bytes| {
+                        match render_bytes(&input, &theme, width, format).and_then(|bytes| {
                             fs::write(&out_path, &bytes)
                                 .with_context(|| format!("failed to write {}", out_path.display()))
                         }) {
@@ -270,20 +304,21 @@ fn render_to_bytes(
     diagram: &Diagram,
     theme: &Theme,
     width: Option<u32>,
-    format: &str,
+    format: Format,
 ) -> Result<Vec<u8>> {
     let svg = declart_core::render_opts(diagram, theme, width)?;
     match format {
-        "svg" => Ok(svg.into_bytes()),
-        "png" => svg_to_png(&svg),
-        other => anyhow::bail!(
-            "unknown format `{}`\n  = hint: Available formats: svg, png",
-            other
-        ),
+        Format::Svg => Ok(svg.into_bytes()),
+        Format::Png => svg_to_png(&svg),
     }
 }
 
-fn render_bytes(input: &Path, theme: &Theme, width: Option<u32>, format: &str) -> Result<Vec<u8>> {
+fn render_bytes(
+    input: &Path,
+    theme: &Theme,
+    width: Option<u32>,
+    format: Format,
+) -> Result<Vec<u8>> {
     let content =
         fs::read_to_string(input).with_context(|| format!("failed to read {}", input.display()))?;
     let model = declart_core::parse_auto(&content)
@@ -295,6 +330,7 @@ fn svg_to_png(svg_str: &str) -> Result<Vec<u8>> {
     use resvg::{tiny_skia, usvg};
     let mut opts = usvg::Options::default();
     opts.fontdb_mut().load_system_fonts();
+    opts.font_resolver = fonts_as_named(font_families(svg_str));
     let tree = usvg::Tree::from_str(svg_str, &opts)?;
     let size = tree.size().to_int_size();
     let mut pixmap = tiny_skia::Pixmap::new(size.width(), size.height())
@@ -305,6 +341,68 @@ fn svg_to_png(svg_str: &str) -> Result<Vec<u8>> {
         &mut pixmap.as_mut(),
     );
     Ok(pixmap.encode_png()?)
+}
+
+/// The families the SVG's root names, in order.
+fn font_families(svg_str: &str) -> Vec<String> {
+    svg_str
+        .split_once("font-family=\"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map(|(list, _)| list.split(',').map(|f| f.trim().to_string()).collect())
+        .unwrap_or_default()
+}
+
+/// The installed face of `family` drawn at about `weight`, if there is one. resvg draws a variable
+/// font at its default weight, which for Noto Sans KR is the thinnest, so a family that only has
+/// such a face is passed over for the next one in the list.
+fn face_at_weight(
+    db: &resvg::usvg::fontdb::Database,
+    family: &str,
+    weight: u16,
+) -> Option<resvg::usvg::fontdb::ID> {
+    use resvg::usvg::fontdb;
+    let id = db.query(&fontdb::Query {
+        families: &[fontdb::Family::Name(family)],
+        weight: fontdb::Weight(weight),
+        ..Default::default()
+    })?;
+    (db.face(id)?.weight.0.abs_diff(weight) <= 100).then_some(id)
+}
+
+/// Picks fonts from the list the SVG names, as a browser does: for a text, the first family that is
+/// installed; for a character that font lacks, the first one that has it. Only when none does is
+/// any installed font taken — usvg on its own goes straight to that, and may end up with a serif.
+fn fonts_as_named(families: Vec<String>) -> resvg::usvg::FontResolver<'static> {
+    use resvg::usvg::{FontFamily, FontResolver};
+    let default_font = FontResolver::default_font_selector();
+    let any_font = FontResolver::default_fallback_selector();
+    FontResolver {
+        select_font: Box::new(move |font, db| {
+            font.families()
+                .iter()
+                .find_map(|family| match family {
+                    FontFamily::Named(name) => face_at_weight(db, name, font.weight()),
+                    _ => None,
+                })
+                .or_else(|| default_font(font, db))
+        }),
+        select_fallback: Box::new(move |c, used, db| {
+            let weight = db.face(*used.first()?)?.weight.0;
+            families
+                .iter()
+                .filter_map(|family| face_at_weight(db, family, weight))
+                .filter(|id| !used.contains(id))
+                .collect::<Vec<_>>()
+                .into_iter()
+                .find_map(|id| {
+                    // Whether a face has a character is not public API, so ask usvg about this one.
+                    let others = db.faces().map(|f| f.id).filter(|other| *other != id);
+                    let all_but: Vec<_> = used.iter().copied().chain(others).collect();
+                    any_font(c, &all_but, db)
+                })
+                .or_else(|| any_font(c, used, db))
+        }),
+    }
 }
 
 fn resolve_theme(name: &str, transparent: bool) -> Result<Theme> {
@@ -526,13 +624,11 @@ label = "Criterion 2"
 
 [[rows]]
 label = "Option A"
-"Criterion 1" = "★★★"
-"Criterion 2" = "★★"
+cells = ["★★★", "★★"]
 
 [[rows]]
 label = "Option B"
-"Criterion 1" = "★★"
-"Criterion 2" = "★★★★"
+cells = ["★★", "★★★★"]
 "#,
         ),
         "state" => Some(
@@ -615,6 +711,64 @@ label = "jobs"
 relation = "indirect"
 "#,
         ),
+        "fields" => Some(
+            r#"kind = "fields"
+title = "My Message"
+word = 32
+
+[[fields]]
+label = "Version"
+length = 8
+
+[[fields]]
+label = "Type"
+length = 8
+
+[[fields]]
+label = "Size"
+length = 16
+
+[[fields]]
+label = "Sender"
+length = 32
+
+[[fields]]
+label = "Content"
+"#,
+        ),
+        "stack" => Some(
+            r#"kind = "stack"
+title = "My Stacks"
+
+[[stacks]]
+label = "Before"
+
+[[stacks]]
+label = "After"
+
+[[layers]]
+stack = "Before"
+label = "Screens"
+
+[[layers]]
+stack = "Before"
+label = "Business rules"
+
+[[layers]]
+stack = "Before"
+label = "Database"
+
+[[layers]]
+stack = "After"
+label = "Screens"
+covers = ["Screens"]
+
+[[layers]]
+stack = "After"
+label = "One service"
+covers = ["Business rules", "Database"]
+"#,
+        ),
         _ => None,
     }
 }
@@ -635,7 +789,7 @@ fn warn_hierarchy_auto_view(diagram: &Diagram, content: &str) {
             let n = h.nodes.iter().filter(|n| n.parent.is_none()).count();
             ("fishbone", n)
         }
-        HierarchyView::MindMap => return,
+        HierarchyView::MindMap | HierarchyView::Decision => return,
     };
     let plural = if root_count == 1 { "" } else { "s" };
     eprintln!(
@@ -652,6 +806,24 @@ fn has_explicit_view(content: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn png_fonts_come_from_the_list_the_svg_names() {
+        let model = declart_core::parse(
+            "kind = \"tier\"
+[[items]]
+label = \"목표\"
+[[items]]
+label = \"측정\"
+",
+        )
+        .unwrap();
+        let svg = declart_core::render(&model, Theme::by_name("default")).unwrap();
+        let families = font_families(&svg);
+        assert_eq!(families.first().unwrap(), "Noto Sans");
+        assert!(families.iter().any(|f| f == "Malgun Gothic"));
+        assert_eq!(families.last().unwrap(), "sans-serif");
+    }
 
     #[test]
     fn every_kind_has_a_valid_init_template() {

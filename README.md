@@ -15,9 +15,9 @@ Declart is a **prose diagram** library: diagrams that belong in blog posts, repo
 
 **[📖 Documentation & Spec](https://iyulab.github.io/declart/)** · **[🛝 Live Playground](https://iyulab.github.io/declart/playground/index.html)** — edit a declaration and watch it render in your browser · **[🔌 Obsidian plugin](https://github.com/iyulab/obsidian-declart)** — render `declart` code blocks in your notes
 
-## Ten diagram kinds
+## Twelve diagram kinds
 
-<img src="assets/gallery.png" alt="Gallery of the ten diagram kinds: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state and system, each rendered from a short declaration" width="100%">
+<img src="assets/gallery.png" alt="Gallery of the twelve diagram kinds: flow, tier, hierarchy, timeline, matrix, hub_spoke, venn, comparison, state, system, stack and fields, each rendered from a short declaration" width="100%">
 
 Every diagram above is rendered from a declaration of a few lines; the sources are in [`assets/src/`](assets/src/). See [Scope](#scope) for what each kind covers.
 
@@ -84,7 +84,7 @@ Export to PNG:
 
 ```bash
 declart render maslow.toml --format png
-# writes maslow.png
+# writes maslow.png — text is drawn with the fonts installed on this machine
 ```
 
 Watch and auto-rebuild on changes:
@@ -157,18 +157,20 @@ The test: *"What is the relationship between these items?"* If the answer change
 | `flow` | Sequential stages | Do items pass through stages? |
 | `tier` | Ordered levels | Are items ranked layers (pyramid) or nested rings (onion)? |
 | `hierarchy` | Parent-child tree | Do items have explicit parent references? |
-| `timeline` | Temporal position | Do items have dates or date ranges (milestones, phases)? |
+| `timeline` | Temporal position | Do items come before and after one another in time (milestones, periods, stages)? |
 | `matrix` | Two-axis position | Are items placed in a 2×2 grid? |
 | `hub_spoke` | Radial connection | Do items radiate from a center? |
-| `venn` | Set intersection | Are items overlapping groups? |
-| `comparison` | Criteria evaluation | Are items evaluated against columns? |
+| `venn` | Set intersection | Are items overlapping groups, or three of which only two go together? |
+| `comparison` | Criteria evaluation | Is it a table — items against criteria, options or points in time? |
 | `state` | Named lifecycle | Do items move between named states? |
 | `system` | Bounded components and links | Are components grouped in boundaries or linked beyond a tree? |
+| `stack` | Corresponding layers | Are layered structures set side by side? |
+| `fields` | Division of a whole | Is one thing divided, in order, into parts with lengths? |
 
 ### Decision rule
 
 > **New kind** when the data structure is genuinely different from all existing kinds and cannot be expressed as a view of one.
-> **New view** when the kind's existing schema is sufficient and only the rendering intent differs.
+> **New view** when the data has the shape of an existing kind and the rendering intent differs. A view may have one field of its own.
 
 This is the boundary that prevents kind proliferation. Layout variants, visual alternatives, and semantic reframings of the same data are always new views, never new kinds.
 
@@ -181,7 +183,7 @@ This is the boundary that prevents kind proliferation. Layout variants, visual a
 ### Criteria: adding a new view
 
 1. The view name expresses semantic intent, not visual description (`"cycle"`, not `"circular"`).
-2. The kind's existing schema is sufficient — no new fields required.
+2. The data has the shape the kind already describes. A view may add one field of its own (`actor` in `swimlane`, `answer` in `decision`); one that needs more is a different structure.
 3. The engine produces a meaningfully distinct rendering.
 
 ---
@@ -194,21 +196,23 @@ Anchored on the categories PowerPoint SmartArt established, prioritizing what ex
 
 - **Flow** (`kind = "flow"`) — process steps, PDCA loops, conversion funnels, swimlanes; views: `process`, `cycle`, `funnel`, `swimlane`
 - **Tier** (`kind = "tier"`) — ranked levels, priority pyramids, nested onion layers; views: `pyramid`, `concentric`
-- **Hierarchy** (`kind = "hierarchy"`) — org charts, fishbone cause-and-effect, mind maps; views: `org_chart`, `fishbone`, `mind_map`
+- **Hierarchy** (`kind = "hierarchy"`) — org charts, fishbone cause-and-effect, mind maps, decision trees; views: `org_chart`, `fishbone`, `mind_map`, `decision`
 - **Matrix** (`kind = "matrix"`) — 2×2 grids with two axes; optional item classification into quadrants (BCG growth-share, Gartner Magic Quadrant)
 - **Hub-and-Spoke** (`kind = "hub_spoke"`) — radial connections from a center
-- **Venn** (`kind = "venn"`) — overlapping set intersections
-- **Timeline** (`kind = "timeline"`) — date-anchored milestones and periods (qualitative roadmaps)
+- **Venn** (`kind = "venn"`) — overlapping set intersections, choose-two-of-three trade-offs; views: `overlap`, `tradeoff`
+- **Timeline** (`kind = "timeline"`) — milestones and periods, by date or in order only (qualitative roadmaps, generations); views: `calendar`, `ordinal`
 - **Comparison** (`kind = "comparison"`) — item × criteria evaluation table
 - **State** (`kind = "state"`) — system lifecycle as named states and directed transitions
 - **System** (`kind = "system"`) — a conceptual architecture: components in nested boundaries, joined by labelled links (at most 16 nodes, 6 groups and 24 links)
+- **Stack** (`kind = "stack"`) — two or three layered structures side by side, with the layers that correspond
+- **Fields** (`kind = "fields"`) — one thing divided into parts in order: packet headers, instruction formats, addresses
 
 Roadmaps are covered by `timeline` periods (`start` + `end`); precise Gantt scheduling (dependencies, progress, resources) stays out of scope.
 
 ### Output
 
 - **SVG is the primary output.** Vector-first, embeddable in documents, web, presentations, and PDFs.
-- **Every SVG is one accessible image**: `role="img"` on the root, the declaration's `title` (or the kind name) as `<title>`, and a text equivalent of the content in declaration order as `<desc>` — read by screen readers when the SVG is inlined. The same text comes from `describe()` for an `<img alt>`.
+- **Every SVG is one accessible image**: `role="img"` on the root, the declaration's `title` (or the kind name) as `<title>`, and a text equivalent of the content in declaration order as `<desc>` — read by screen readers when the SVG is inlined. The same text comes from `describe()` for an `<img alt>`. The text is written in the declaration's `lang` (`en`, the default, or `ko`): a Korean diagram sets `lang = "ko"` and gets `프로세스: 가 → 나.` instead of `Process: …`, with `lang` on the SVG root too.
 - Other formats (PNG, PDF rasterization) are downstream concerns, not part of the core engine.
 
 ### Distribution
@@ -233,7 +237,7 @@ Explicit boundaries that protect focus:
 
 ## What's included
 
-- **10 diagram kinds** — `flow`, `tier`, `hierarchy`, `timeline`, `matrix`, `hub_spoke`, `venn`, `comparison`, `state`, `system` — with a semantic **view** layer on top.
+- **12 diagram kinds** — `flow`, `tier`, `hierarchy`, `timeline`, `matrix`, `hub_spoke`, `venn`, `comparison`, `state`, `system`, `stack`, `fields` — with a semantic **view** layer on top.
 - **Semantic item attributes** — `emphasis` (importance) and `status` (`success`/`normal`/`warning`/`critical` health signal), declared as meaning, not styling. The `status` marker is dual-encoded by **color and shape** (circle/triangle/diamond) so it reads in monochrome and for colorblind readers.
 - **Theming** — 5 built-in themes (`default`, `monochrome`, `accessible`, `warm`, `dark`) plus user-defined TOML themes, and a transparent backdrop for diagrams that sit directly on the page (`--transparent`, `{ transparent: true }`). No visual styling in source files.
 - **TOML and JSON input** — write declarations in either; the engine auto-detects the format.

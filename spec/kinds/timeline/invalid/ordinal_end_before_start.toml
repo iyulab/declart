@@ -1,0 +1,29 @@
+kind = "timeline"
+view = "ordinal"
+title = "Generations of Computers"
+
+[[events]]
+date = "First"
+label = "Vacuum tubes"
+
+[[events]]
+date = "Second"
+label = "Transistors"
+
+[[events]]
+date = "Third"
+label = "Integrated circuits"
+
+[[events]]
+date = "Fourth"
+label = "Microprocessors"
+
+[[events]]
+start = "Third"
+end = "First"
+label = "Central computing"
+
+[[events]]
+start = "Third"
+end = "Fourth"
+label = "Personal computing"

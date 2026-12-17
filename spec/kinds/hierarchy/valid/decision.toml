@@ -1,0 +1,36 @@
+kind = "hierarchy"
+view = "decision"
+title = "Which test should this change get?"
+
+[[nodes]]
+label = "Does it change what the user sees?"
+
+[[nodes]]
+label = "Does it depend on layout?"
+parent = "Does it change what the user sees?"
+answer = "yes"
+
+[[nodes]]
+label = "Does it change a public function?"
+parent = "Does it change what the user sees?"
+answer = "no"
+
+[[nodes]]
+label = "Browser test"
+parent = "Does it depend on layout?"
+answer = "yes"
+
+[[nodes]]
+label = "Unit test"
+parent = "Does it depend on layout?"
+answer = "no"
+
+[[nodes]]
+label = "Unit test"
+parent = "Does it change a public function?"
+answer = "yes"
+
+[[nodes]]
+label = "No new test"
+parent = "Does it change a public function?"
+answer = "no"

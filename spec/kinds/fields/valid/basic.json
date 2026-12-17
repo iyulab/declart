@@ -1,0 +1,19 @@
+{
+  "kind": "fields",
+  "title": "Virtual address (bits)",
+  "fields": [
+    {
+      "label": "Directory",
+      "length": 10
+    },
+    {
+      "label": "Table",
+      "length": 10
+    },
+    {
+      "label": "Offset",
+      "length": 12,
+      "emphasis": "primary"
+    }
+  ]
+}

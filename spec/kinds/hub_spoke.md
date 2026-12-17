@@ -60,9 +60,9 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `center` | 3 spokes | 9 / 9 | 22 / 22 |
-| `spokes[].label` | 3 spokes | 9 / 9 | 15 / 15 |
-| `title` | 3 spokes | 50 / 64 | 94 / — |
+| `center` | 3 spokes | 24 / 33 | 48 / 66 |
+| `spokes[].label` | 3 spokes | 12 / 27 | 25 / 52 |
+| `title` | 3 spokes | 50 / 64 | 95 / — |
 
 <!-- limits:end -->
 
@@ -77,6 +77,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 |-------|------|----------|------------------|
 | `kind` | enum | yes | `hub_spoke` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 | `center` | string | yes |  |
 
 **`spokes`** — 2 or more elements

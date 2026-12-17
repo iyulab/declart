@@ -1,43 +1,149 @@
 use crate::model::FishboneDiagram;
+use crate::render::frame::{Bounds, Frame};
 use crate::render::{font, svg::SvgBuilder, theme::Theme};
 
-const CANVAS_WIDTH: f32 = 860.0;
-const TITLE_AREA: f32 = 50.0;
-const SPINE_MARGIN_LEFT: f32 = 40.0;
-const SPINE_MARGIN_RIGHT: f32 = 180.0; // space for effect box
-const BRANCH_HEIGHT: f32 = 80.0; // vertical reach of each branch
-const SUB_BRANCH_LEN: f32 = 50.0;
+const SPINE_TAIL: f32 = 30.0; // spine drawn beyond the first and last branch
+const BRANCH_REACH_MIN: f32 = 80.0; // vertical reach of a branch, to the middle of its cause box
+const BRANCH_LEAN: f32 = 0.6; // how far a branch leans back for each pixel it rises
+const BRANCH_STEP_MIN: f32 = 90.0; // distance between two neighbouring branches on the spine
+const BRANCH_GAP: f32 = 16.0; // clearance between two branches on the same side
 const EFFECT_BOX_W: f32 = 150.0;
-const EFFECT_BOX_H: f32 = 50.0;
+const EFFECT_BOX_H: f32 = 56.0;
 const CAUSE_BOX_W: f32 = 110.0;
-const CAUSE_BOX_H: f32 = 38.0;
+const CAUSE_BOX_H: f32 = 40.0;
+const LABEL_INSET: f32 = 2.0; // space kept above and below the lines of a label in a box
+const ITEM_LABEL_W: f32 = 120.0; // widest line of a contributing cause
+const ITEM_LINES: f32 = 2.0;
+const ITEM_GAP: f32 = 8.0; // space between a contributing cause's line and the next label
+const ITEM_TEXT_GAP: f32 = 3.0; // space between a label and the line under it
 const SPINE_LINE_W: f32 = 3.0;
 const BRANCH_LINE_W: f32 = 2.0;
 const ARROW_HEAD_LEN: f32 = 14.0;
 const ARROW_HEAD_SIZE: f32 = 10.0;
 
+/// A contributing cause: a label on a line that runs back from its branch.
+struct Twig {
+    lines: Vec<String>,
+    font_size: f32,
+    width: f32,
+    height: f32,
+    /// Height of its line above (or below) the spine.
+    rise: f32,
+}
+
+impl Twig {
+    /// The branch leans back as it rises, so above the spine it also leans over the label, which
+    /// has to start that much further back; below the spine it leans away.
+    fn clearance(&self, above: bool) -> f32 {
+        let lean = if above {
+            BRANCH_LEAN * (self.height + ITEM_TEXT_GAP)
+        } else {
+            0.0
+        };
+        lean + 6.0
+    }
+
+    fn length(&self, above: bool) -> f32 {
+        self.clearance(above) + self.width
+    }
+}
+
+/// The contributing causes of one branch, from the spine outwards, and the height they take.
+fn layout_twigs(labels: &[crate::model::Item], above: bool, theme: &Theme) -> (Vec<Twig>, f32) {
+    let label_size = theme.typography.label_size;
+    let mut used = 0.0;
+    let twigs = labels
+        .iter()
+        .map(|item| {
+            let (lines, font_size) = font::fit_lines(
+                &item.label,
+                label_size,
+                theme.typography.label_size_min,
+                ITEM_LABEL_W,
+                ITEM_LINES * label_size * font::LINE_HEIGHT + 0.1,
+            );
+            let width = lines
+                .iter()
+                .map(|l| font::measure_text(l, font_size))
+                .fold(0.0, f32::max);
+            let height = lines.len() as f32 * font_size * font::LINE_HEIGHT;
+            // A label stands on its line, so above the spine it is outside the line and below the
+            // spine it is inside.
+            let rise = if above {
+                used + ITEM_GAP
+            } else {
+                used + ITEM_GAP + height + ITEM_TEXT_GAP
+            };
+            used += ITEM_GAP + height + ITEM_TEXT_GAP;
+            Twig {
+                lines,
+                font_size,
+                width,
+                height,
+                rise,
+            }
+        })
+        .collect();
+    (twigs, used)
+}
+
 pub fn render(diagram: &FishboneDiagram, theme: &Theme) -> String {
-    let title_h = if diagram.title.is_some() {
-        TITLE_AREA
-    } else {
-        20.0
+    let is_above = |i: usize| i.is_multiple_of(2);
+
+    let mut branches = Vec::new();
+    let mut reach = [BRANCH_REACH_MIN; 2]; // below, above
+    let mut step = BRANCH_STEP_MIN;
+    for (i, cause) in diagram.causes.iter().enumerate() {
+        let above = is_above(i);
+        let (twigs, used) = layout_twigs(&cause.items, above, theme);
+        let side = &mut reach[usize::from(above)];
+        *side = side.max(used + ITEM_GAP + CAUSE_BOX_H / 2.0);
+        // Branches alternate sides, so two neighbours on one side are two steps apart.
+        let longest = twigs
+            .iter()
+            .map(|t| t.length(above))
+            .fold(CAUSE_BOX_W, f32::max);
+        step = step.max((longest + BRANCH_GAP) / 2.0);
+        branches.push(twigs);
+    }
+
+    // Laid out with the spine at y = 0 and the first branch at x = 0.
+    let foot_x = |i: usize| i as f32 * step;
+    let head = |i: usize| {
+        let above = is_above(i);
+        let rise = reach[usize::from(above)];
+        let y = if above { -rise } else { rise };
+        (foot_x(i) - rise * BRANCH_LEAN, y)
     };
-    let canvas_h = title_h + BRANCH_HEIGHT * 2.0 + 60.0 + 40.0;
-    let spine_y = title_h + BRANCH_HEIGHT + 40.0;
+    let mut content = Bounds::empty();
+    for (i, twigs) in branches.iter().enumerate() {
+        content.add_centered(head(i), CAUSE_BOX_W, CAUSE_BOX_H);
+        for twig in twigs {
+            let x = foot_x(i) - twig.rise * BRANCH_LEAN;
+            content.add(x - twig.length(is_above(i)), 0.0, x, 0.0);
+        }
+    }
+    let spine_left = content.x0.min(-SPINE_TAIL);
+    let effect_x = foot_x(branches.len() - 1) + SPINE_TAIL + ARROW_HEAD_LEN;
+    content.add(
+        spine_left,
+        -EFFECT_BOX_H / 2.0,
+        effect_x + EFFECT_BOX_W,
+        EFFECT_BOX_H / 2.0,
+    );
+    let frame = Frame::around(content, diagram.title.as_deref(), theme);
+    let (dx, spine_y) = (frame.dx, frame.dy);
 
-    let spine_left = SPINE_MARGIN_LEFT;
-    let spine_right = CANVAS_WIDTH - SPINE_MARGIN_RIGHT;
-
-    let mut builder = SvgBuilder::new(CANVAS_WIDTH, canvas_h);
+    let mut builder = SvgBuilder::new(frame.width, frame.height);
 
     if let Some(title) = &diagram.title {
-        builder.title(CANVAS_WIDTH / 2.0, TITLE_AREA / 2.0, title, theme);
+        builder.title(frame.width / 2.0, Frame::TITLE_Y, title, theme);
     }
 
     // Draw main spine (ends just before the arrowhead)
-    let effect_x = CANVAS_WIDTH - EFFECT_BOX_W - 10.0;
+    let effect_x = effect_x + dx;
     builder.line(
-        spine_left,
+        spine_left + dx,
         spine_y,
         effect_x - ARROW_HEAD_LEN,
         spine_y,
@@ -55,127 +161,70 @@ pub fn render(diagram: &FishboneDiagram, theme: &Theme) -> String {
         "none",
     );
 
-    // Effect box at right end
-    let effect_y = spine_y - EFFECT_BOX_H / 2.0;
-    builder.polygon(
-        &[
-            (effect_x, effect_y),
-            (effect_x + EFFECT_BOX_W, effect_y),
-            (effect_x + EFFECT_BOX_W, effect_y + EFFECT_BOX_H),
-            (effect_x, effect_y + EFFECT_BOX_H),
-        ],
-        &theme.layers.apex.to_hex(),
-        "none",
-    );
-    let effect_text_color = &theme.text_on(&theme.layers.apex);
-    let mut efs = theme.typography.label_size;
-    let etw = font::measure_text(&diagram.effect, efs);
-    let eavail = EFFECT_BOX_W * 0.85;
-    if etw > eavail {
-        efs = (efs * eavail / etw).max(theme.typography.label_size_min);
-    }
-    let effect_display = if font::measure_text(&diagram.effect, efs) > eavail {
-        font::truncate_text(&diagram.effect, efs, eavail)
-    } else {
-        diagram.effect.clone()
+    let draw_box = |builder: &mut SvgBuilder,
+                    (cx, cy): (f32, f32),
+                    (w, h): (f32, f32),
+                    fill: &crate::render::theme::Color,
+                    label: &str| {
+        let (x, y) = (cx - w / 2.0, cy - h / 2.0);
+        builder.polygon(
+            &[(x, y), (x + w, y), (x + w, y + h), (x, y + h)],
+            &fill.to_hex(),
+            "none",
+        );
+        let (lines, size) = font::fit_lines(
+            label,
+            theme.typography.label_size,
+            theme.typography.label_size_min,
+            w * 0.85,
+            h - 2.0 * LABEL_INSET,
+        );
+        builder.text_lines(cx, cy, &lines, &theme.text_on(fill).to_hex(), size, None);
     };
-    builder.text(
-        effect_x + EFFECT_BOX_W / 2.0,
-        spine_y,
-        &effect_display,
-        &effect_text_color.to_hex(),
-        efs,
+
+    draw_box(
+        &mut builder,
+        (effect_x + EFFECT_BOX_W / 2.0, spine_y),
+        (EFFECT_BOX_W, EFFECT_BOX_H),
+        &theme.layers.apex,
+        &diagram.effect,
     );
 
-    // Distribute causes along the spine
-    let n = diagram.causes.len();
-    let spine_len = spine_right - spine_left;
-    // Causes placed at evenly spaced x positions
-    // Each cause connects to the spine at a "foot" point on the spine
     let cause_color = theme.layers.apex.interpolate(&theme.layers.base, 0.35);
-    let sub_color = theme.layers.apex.interpolate(&theme.layers.base, 0.65);
-    let text_color = &theme.text_on(&cause_color);
-    let sub_text_color = &theme.text_on(&sub_color);
+    let twig_color = theme.layers.apex.interpolate(&theme.layers.base, 0.65);
 
-    for (i, cause) in diagram.causes.iter().enumerate() {
-        let above = i % 2 == 0;
-        // Foot: x position along spine (from left, skipping leftmost 10% and rightmost 10%)
-        let foot_x = spine_left + spine_len * 0.1 + (i as f32 + 0.5) / n as f32 * spine_len * 0.8;
-        let foot_y = spine_y;
-
-        // Branch end (where cause box is centered)
-        let sign = if above { -1.0_f32 } else { 1.0_f32 };
-        let head_y = spine_y + sign * BRANCH_HEIGHT;
-        let head_x = foot_x - BRANCH_HEIGHT * 0.6; // angle ~56° from spine
-
-        // Draw branch line
+    for (i, (cause, twigs)) in diagram.causes.iter().zip(&branches).enumerate() {
+        let above = is_above(i);
+        let foot = foot_x(i) + dx;
+        let (head_x, head_y) = (head(i).0 + dx, head(i).1 + spine_y);
         builder.line(
-            foot_x,
-            foot_y,
+            foot,
+            spine_y,
             head_x,
             head_y,
             &theme.layers.apex.to_hex(),
             BRANCH_LINE_W,
         );
-
-        // Cause box centered at head
-        let bx = head_x - CAUSE_BOX_W / 2.0;
-        let by = head_y - CAUSE_BOX_H / 2.0;
-        builder.polygon(
-            &[
-                (bx, by),
-                (bx + CAUSE_BOX_W, by),
-                (bx + CAUSE_BOX_W, by + CAUSE_BOX_H),
-                (bx, by + CAUSE_BOX_H),
-            ],
-            &cause_color.to_hex(),
-            "none",
+        draw_box(
+            &mut builder,
+            (head_x, head_y),
+            (CAUSE_BOX_W, CAUSE_BOX_H),
+            &cause_color,
+            &cause.label,
         );
 
-        let available = CAUSE_BOX_W * 0.85;
-        let mut fs = theme.typography.label_size;
-        let tw = font::measure_text(&cause.label, fs);
-        if tw > available {
-            fs = (fs * available / tw).max(theme.typography.label_size_min);
-        }
-        let cause_display = if font::measure_text(&cause.label, fs) > available {
-            font::truncate_text(&cause.label, fs, available)
-        } else {
-            cause.label.clone()
-        };
-        builder.text(head_x, head_y, &cause_display, &text_color.to_hex(), fs);
-
-        // Sub-items: horizontal branches off the lower half of the cause branch
-        for (j, item) in cause.items.iter().enumerate() {
-            // Restrict to lower 50% so sub-items stay away from the cause box
-            let t = (j as f32 + 1.0) / (cause.items.len() as f32 + 1.0) * 0.5;
-            let sx = foot_x + (head_x - foot_x) * t;
-            let sy = foot_y + (head_y - foot_y) * t;
-
-            // Horizontal sub-branch going left
-            let sub_end_x = sx - SUB_BRANCH_LEN;
-            let sub_end_y = sy;
-            builder.line(sx, sy, sub_end_x, sub_end_y, &sub_color.to_hex(), 1.5);
-
-            let mut sfs = theme.typography.label_size - 2.0;
-            let stw = font::measure_text(&item.label, sfs);
-            let savail = SUB_BRANCH_LEN * 1.5;
-            if stw > savail {
-                sfs = (sfs * savail / stw).max(theme.typography.label_size_min);
-            }
-            let sub_display = if font::measure_text(&item.label, sfs) > savail {
-                font::truncate_text(&item.label, sfs, savail)
-            } else {
-                item.label.clone()
-            };
-            // Label above/below the sub-branch line (toward the cause side)
-            let label_y = sub_end_y + sign * (sfs * 0.6 + 3.0);
-            builder.text(
-                sub_end_x,
-                label_y,
-                &sub_display,
-                &sub_text_color.to_hex(),
-                sfs,
+        for twig in twigs {
+            let x = foot - twig.rise * BRANCH_LEAN;
+            let y = spine_y + if above { -twig.rise } else { twig.rise };
+            let end = x - twig.length(above);
+            builder.line(x, y, end, y, &twig_color.to_hex(), 1.5);
+            builder.text_lines(
+                end + twig.width / 2.0,
+                y - ITEM_TEXT_GAP - twig.height / 2.0,
+                &twig.lines,
+                &theme.title_color.to_hex(),
+                twig.font_size,
+                None,
             );
         }
     }

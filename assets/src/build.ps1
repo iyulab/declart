@@ -35,5 +35,5 @@ function Capture($page, $out, $w, $h) {
   $dst.Dispose()
 }
 Capture 'hero.html' (Join-Path $root 'assets/hero.png') 1600 900
-Capture 'gallery.html' (Join-Path $root 'assets/gallery.png') 1500 2080
+Capture 'gallery.html' (Join-Path $root 'assets/gallery.png') 1500 2540
 Remove-Item -Recurse -Force $tmp

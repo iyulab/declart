@@ -1,0 +1,8 @@
+kind = "comparison"
+
+[[columns]]
+label = "Cost"
+
+[[rows]]
+label = "Plan A"
+Cost = "Low"

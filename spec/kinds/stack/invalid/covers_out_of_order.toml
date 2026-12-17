@@ -1,0 +1,25 @@
+kind = "stack"
+
+[[stacks]]
+label = "A"
+
+[[stacks]]
+label = "B"
+
+[[layers]]
+stack = "A"
+label = "a"
+
+[[layers]]
+stack = "A"
+label = "b"
+
+[[layers]]
+stack = "B"
+label = "x"
+covers = ["b"]
+
+[[layers]]
+stack = "B"
+label = "y"
+covers = ["a"]

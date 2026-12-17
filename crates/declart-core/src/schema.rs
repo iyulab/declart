@@ -8,12 +8,15 @@
 
 use crate::error::DeclartError;
 use crate::parse::{
-    checked_view, names, COMPARISON_MAX_COLUMNS, COMPARISON_MAX_ROWS, CYCLE_MIN_ITEMS, EMPHASES,
-    FISHBONE_MAX_CATEGORIES, FISHBONE_MIN_CATEGORIES, FUNNEL_MAX_ITEMS, FUNNEL_MIN_ITEMS,
-    HUB_SPOKE_MIN_SPOKES, KINDS, LINK_DIRECTIONS, LINK_RELATIONS, MATRIX_QUADRANT_COUNT,
-    MAX_ITEMS_PER_QUADRANT, QUADRANT_POSITIONS, STATE_MIN_STATES, STATE_ROLES, STATUSES,
+    checked_view, names, COMPARISON_MAX_COLUMNS, COMPARISON_MAX_ROWS, CYCLE_MIN_ITEMS,
+    DECISION_MAX_NODES, DECISION_MIN_NODES, EMPHASES, FIELDS_MAX_FIELDS, FIELDS_MAX_ROWS,
+    FIELDS_MIN_FIELDS, FISHBONE_MAX_CATEGORIES, FISHBONE_MIN_CATEGORIES, FUNNEL_MAX_ITEMS,
+    FUNNEL_MIN_ITEMS, HUB_SPOKE_MIN_SPOKES, KINDS, LINK_DIRECTIONS, LINK_RELATIONS,
+    MATRIX_QUADRANT_COUNT, MAX_ITEMS_PER_QUADRANT, ORDINAL_MIN_DATES, QUADRANT_POSITIONS,
+    STACK_MAX_LAYERS, STACK_MAX_STACKS, STACK_MIN_STACKS, STATE_MIN_STATES, STATE_ROLES, STATUSES,
     SWIMLANE_MIN_ACTORS, SYSTEM_MAX_GROUPS, SYSTEM_MAX_LINKS, SYSTEM_MAX_NODES, SYSTEM_MIN_NODES,
-    SYSTEM_ROLES, TIMELINE_MIN_EVENTS, TRANSITION_KINDS, VENN_MAX_SETS, VENN_MIN_SETS,
+    SYSTEM_ROLES, TIMELINE_MIN_EVENTS, TRADEOFF_SETS, TRANSITION_KINDS, VENN_MAX_SETS,
+    VENN_MIN_SETS,
 };
 use serde::Serialize;
 
@@ -35,6 +38,9 @@ pub enum FieldType {
     /// A list of texts.
     #[serde(rename = "string[]")]
     StringList,
+    /// A whole number, 1 or more.
+    #[serde(rename = "integer")]
+    Integer,
 }
 
 impl FieldType {
@@ -46,6 +52,7 @@ impl FieldType {
             FieldType::Date => "date",
             FieldType::Reference => "reference",
             FieldType::StringList => "string[]",
+            FieldType::Integer => "integer",
         }
     }
 }
@@ -112,6 +119,8 @@ pub fn schema(kind: &str, view: Option<&str>) -> Result<Schema, DeclartError> {
     let default_view = match kind {
         "flow" => Some("process"),
         "tier" => Some("pyramid"),
+        "timeline" => Some("calendar"),
+        "venn" => Some("overlap"),
         _ => None,
     };
     // What is read when no view is given: the default view where there is one.
@@ -134,6 +143,15 @@ pub fn schema(kind: &str, view: Option<&str>) -> Result<Schema, DeclartError> {
         });
     }
     fields.push(text("title", false, None));
+    fields.push(Field {
+        name: "lang",
+        ty: FieldType::Enum,
+        required: false,
+        values: crate::describe::Lang::TAGS.to_vec(),
+        note: Some(
+            "language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted",
+        ),
+    });
 
     let mut s = Schema {
         kind,
@@ -148,13 +166,15 @@ pub fn schema(kind: &str, view: Option<&str>) -> Result<Schema, DeclartError> {
         "flow" => flow(&mut s, effective),
         "tier" => tier(&mut s),
         "hierarchy" => hierarchy(&mut s, view),
-        "timeline" => timeline(&mut s),
+        "timeline" => timeline(&mut s, effective),
         "matrix" => matrix(&mut s),
         "hub_spoke" => hub_spoke(&mut s),
-        "venn" => venn(&mut s),
+        "venn" => venn(&mut s, effective),
         "comparison" => comparison(&mut s),
         "state" => state(&mut s),
         "system" => system(&mut s),
+        "stack" => stack(&mut s),
+        "fields" => fields_kind(&mut s),
         _ => unreachable!("every kind in KINDS is handled"),
     }
     Ok(s)
@@ -244,57 +264,89 @@ fn hierarchy(s: &mut Schema, view: Option<&str>) {
         false,
         Some("fishbone: the label at the end of the spine; falls back to `title`"),
     ));
-    s.collections.push(collection(
-        "nodes",
-        1,
-        None,
-        vec![
-            text("label", true, None),
-            text("id", false, Some("a short name to refer to the node by")),
-            typed(
-                "parent",
-                FieldType::Reference,
-                false,
-                Some("the id or label of the node above; a node without one is a root"),
-            ),
-        ],
-    ));
-    s.rules.push("node labels are unique".to_string());
+    let decision = view == Some("decision");
+    let mut fields = vec![
+        text("label", true, None),
+        text("id", false, Some("a short name to refer to the node by")),
+        typed(
+            "parent",
+            FieldType::Reference,
+            false,
+            Some("the id or label of the node above; a node without one is a root"),
+        ),
+    ];
+    if decision {
+        fields.push(text(
+            "answer",
+            false,
+            Some("the answer to the parent's question that leads to this node"),
+        ));
+    }
+    let (min, max) = if decision {
+        (DECISION_MIN_NODES, Some(DECISION_MAX_NODES))
+    } else {
+        (1, None)
+    };
+    s.collections.push(collection("nodes", min, max, fields));
+    s.rules.push(
+        if decision {
+            "node labels may repeat; a label that `parent` names belongs to one node, or that node has an `id` and `parent` names it"
+        } else {
+            "node labels are unique"
+        }
+        .to_string(),
+    );
     s.rules.push("node ids are unique".to_string());
     s.rules
         .push("`parent` names another node's id or label, never the node itself".to_string());
     match view {
         Some("org_chart") | Some("mind_map") => s
             .rules
-            .push("exactly one node has no `parent` (the root)".to_string()),
-        Some("fishbone") => s.rules.push(format!(
-            "{FISHBONE_MIN_CATEGORIES} to {FISHBONE_MAX_CATEGORIES} nodes have no `parent` (the cause categories)"
-        )),
+            .push("exactly one node has no `parent` (the root), and every other node hangs from it".to_string()),
+        Some("decision") => {
+            s.rules
+                .push("exactly one node has no `parent` (the first question), and every other node hangs from it".to_string());
+            s.rules
+                .push("every node except the first question has an `answer`".to_string());
+            s.rules
+                .push("a node with nodes below it is a question: it has two or more, and their answers differ".to_string());
+        }
+        Some("fishbone") => {
+            s.rules.push(format!(
+                "{FISHBONE_MIN_CATEGORIES} to {FISHBONE_MAX_CATEGORIES} nodes have no `parent` (the cause categories)"
+            ));
+            s.rules.push("the `parent` of every other node is a cause category".to_string());
+        }
         _ => s.rules.push(format!(
             "without `view`: one node without a `parent` makes an org_chart, more make a fishbone ({FISHBONE_MIN_CATEGORIES} to {FISHBONE_MAX_CATEGORIES} of them)"
         )),
     }
 }
 
-fn timeline(s: &mut Schema) {
+fn timeline(s: &mut Schema, view: Option<&str>) {
+    let ordinal = view == Some("ordinal");
+    let (point, end) = if ordinal {
+        (FieldType::String, FieldType::Reference)
+    } else {
+        (FieldType::Date, FieldType::Date)
+    };
     s.collections.push(collection(
         "events",
         TIMELINE_MIN_EVENTS,
         None,
         vec![
-            typed("date", FieldType::Date, false, Some("a milestone")),
             typed(
-                "start",
-                FieldType::Date,
+                "date",
+                point,
                 false,
-                Some("a period; with `end`"),
+                Some(if ordinal {
+                    "a milestone; the name of its place in the order"
+                } else {
+                    "a milestone"
+                }),
             ),
-            typed(
-                "end",
-                FieldType::Date,
-                false,
-                Some("a period; with `start`"),
-            ),
+            typed("start", end, false, Some("a period; with `end`")),
+            typed("end", end, false, Some("a period; with `start`")),
             text("label", true, None),
             choice("emphasis", names(EMPHASES), false),
             choice("status", names(STATUSES), false),
@@ -303,6 +355,13 @@ fn timeline(s: &mut Schema) {
     s.rules
         .push("each event has a `date`, or both `start` and `end`, not both kinds".to_string());
     s.rules.push("`end` is not before `start`".to_string());
+    if ordinal {
+        s.rules.push(format!(
+            "at least {ORDINAL_MIN_DATES} events have a `date`, each a different one; their order is the order of time"
+        ));
+        s.rules
+            .push("`start` and `end` name the `date` of an event".to_string());
+    }
 }
 
 fn matrix(s: &mut Schema) {
@@ -341,11 +400,17 @@ fn hub_spoke(s: &mut Schema) {
     ));
 }
 
-fn venn(s: &mut Schema) {
+fn venn(s: &mut Schema, view: Option<&str>) {
+    let tradeoff = view == Some("tradeoff");
+    let (min, max) = if tradeoff {
+        (TRADEOFF_SETS, TRADEOFF_SETS)
+    } else {
+        (VENN_MIN_SETS, VENN_MAX_SETS)
+    };
     s.collections.push(collection(
         "sets",
-        VENN_MIN_SETS,
-        Some(VENN_MAX_SETS),
+        min,
+        Some(max),
         vec![text("label", true, None)],
     ));
     s.collections.push(collection(
@@ -357,19 +422,35 @@ fn venn(s: &mut Schema) {
                 "sets",
                 FieldType::StringList,
                 true,
-                Some("the labels of the sets that overlap"),
+                Some(if tradeoff {
+                    "the labels of the two sets that go together"
+                } else {
+                    "the labels of the sets that overlap"
+                }),
             ),
             text("label", true, None),
         ],
     ));
+    s.rules.push("set labels are unique".to_string());
+    s.rules.push(
+        if tradeoff {
+            "an intersection names exactly two different sets, by label"
+        } else {
+            "an intersection names two or more different sets, by label"
+        }
+        .to_string(),
+    );
+    s.rules
+        .push("no two intersections name the same sets".to_string());
 }
 
 fn comparison(s: &mut Schema) {
+    let emphasis = || choice("emphasis", names(EMPHASES), false);
     s.collections.push(collection(
         "columns",
         1,
         Some(COMPARISON_MAX_COLUMNS),
-        vec![text("label", true, None)],
+        vec![text("label", true, None), emphasis()],
     ));
     s.collections.push(collection(
         "rows",
@@ -377,17 +458,90 @@ fn comparison(s: &mut Schema) {
         Some(COMPARISON_MAX_ROWS),
         vec![
             text("label", true, None),
-            text(
-                "<column>",
-                false,
-                Some("one key per declared column, named by the column's label; its value is the cell"),
+            typed(
+                "cells",
+                FieldType::StringList,
+                true,
+                Some("one text per column, in the order of the columns; `\"\"` is an empty cell"),
             ),
+            emphasis(),
         ],
     ));
     s.rules
-        .push("a column is not labelled `label` (the row field uses that name)".to_string());
+        .push("every row has exactly as many `cells` as there are columns".to_string());
+}
+
+fn fields_kind(s: &mut Schema) {
+    s.fields.push(typed(
+        "word",
+        FieldType::Integer,
+        false,
+        Some("the length of a row; without it all fields stand in one row"),
+    ));
+    s.collections.push(collection(
+        "fields",
+        FIELDS_MIN_FIELDS,
+        Some(FIELDS_MAX_FIELDS),
+        vec![
+            text("label", true, None),
+            typed(
+                "length",
+                FieldType::Integer,
+                false,
+                Some("how much of the whole the field takes, in any one unit"),
+            ),
+            choice("emphasis", names(EMPHASES), false),
+        ],
+    ));
     s.rules
-        .push("a row has no key that is not a declared column".to_string());
+        .push("`length` and `word` are 1 or more".to_string());
+    s.rules.push("`length` is on every field or on none; when the others have it the last may lack it (an open length)".to_string());
+    s.rules
+        .push("`word` is given only when the fields have a `length`".to_string());
+    s.rules.push("with `word`, a field ends inside its row, or starts a row and fills whole rows; no row is left short, and a field with an open length takes a row of its own".to_string());
+    s.rules
+        .push(format!("`word` makes at most {FIELDS_MAX_ROWS} rows"));
+}
+
+fn stack(s: &mut Schema) {
+    s.collections.push(collection(
+        "stacks",
+        STACK_MIN_STACKS,
+        Some(STACK_MAX_STACKS),
+        vec![text("label", true, None)],
+    ));
+    s.collections.push(collection(
+        "layers",
+        STACK_MIN_STACKS,
+        None,
+        vec![
+            typed(
+                "stack",
+                FieldType::Reference,
+                true,
+                Some("the label of the stack the layer is in; a stack's layers are listed from top to bottom"),
+            ),
+            text("label", true, None),
+            typed(
+                "covers",
+                FieldType::StringList,
+                false,
+                Some("the labels of the layers of the first stack this one corresponds to"),
+            ),
+            choice("emphasis", names(EMPHASES), false),
+        ],
+    ));
+    for rule in [
+        "stack labels are unique, and so are the labels of the first stack's layers".to_string(),
+        "`stack` names the label of a stack".to_string(),
+        format!("every stack has 1 to {STACK_MAX_LAYERS} layers"),
+        "`covers` lists layers of the first stack that follow one another, each once".to_string(),
+        "no layer of the first stack has `covers`; in another stack every layer has it or none does"
+            .to_string(),
+        "what a layer covers lies below what the layer before it in its stack covers".to_string(),
+    ] {
+        s.rules.push(rule);
+    }
 }
 
 fn state(s: &mut Schema) {

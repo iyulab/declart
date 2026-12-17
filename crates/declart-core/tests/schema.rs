@@ -48,6 +48,11 @@ fn fixture(kind: &str, view: Option<&str>) -> Value {
             json!({ "kind": kind, "items": items })
         }
         "tier" => json!({ "kind": kind, "items": labelled("L", 1) }),
+        "hierarchy" if view == Some("decision") => json!({ "kind": kind, "nodes": [
+            { "label": "L0" },
+            { "label": "L1", "parent": "L0", "answer": "yes" },
+            { "label": "L2", "parent": "L0", "answer": "no" },
+        ]}),
         "hierarchy" => {
             let roots = if view == Some("fishbone") { 2 } else { 1 };
             json!({ "kind": kind, "nodes": labelled("L", roots) })
@@ -60,10 +65,20 @@ fn fixture(kind: &str, view: Option<&str>) -> Value {
             json!({ "kind": kind, "x_axis": "X", "y_axis": "Y", "quadrants": labelled("L", 4) })
         }
         "hub_spoke" => json!({ "kind": kind, "center": "C", "spokes": labelled("L", 2) }),
-        "venn" => json!({ "kind": kind, "sets": labelled("L", 2) }),
-        "comparison" => {
-            json!({ "kind": kind, "columns": labelled("C", 1), "rows": labelled("R", 1) })
+        "venn" => {
+            let n = if view == Some("tradeoff") { 3 } else { 2 };
+            json!({ "kind": kind, "sets": labelled("L", n) })
         }
+        "comparison" => {
+            // The sample list of texts has two.
+            json!({ "kind": kind, "columns": labelled("C", 2),
+                "rows": [{ "label": "R0", "cells": ["a", "b"] }] })
+        }
+        "fields" => json!({ "kind": kind, "fields": labelled("L", 2) }),
+        "stack" => json!({ "kind": kind, "stacks": labelled("L", 2), "layers": [
+            { "stack": "L0", "label": "L0" },
+            { "stack": "L1", "label": "L1" },
+        ]}),
         "state" => json!({ "kind": kind, "states": labelled("L", 2) }),
         "system" => json!({ "kind": kind, "nodes": [
             { "id": "n0", "label": "L0" },
@@ -91,6 +106,7 @@ fn sample(f: &Field) -> Value {
         FieldType::Enum => json!(f.values[0]),
         FieldType::Date => json!("2024-01-01"),
         FieldType::StringList => json!(["L0", "L1"]),
+        FieldType::Integer => json!(1),
     }
 }
 
@@ -201,9 +217,10 @@ fn belongs_to_a_rule(kind: &str, collection: &str, field: &str) -> bool {
     matches!(
         (kind, collection, field),
         ("timeline", "events", "date" | "start" | "end")
-            | ("hierarchy", "nodes", "parent")
-            | ("comparison", "rows", "<column>")
+            | ("hierarchy", "nodes", "parent" | "answer")
             | ("matrix", "quadrants", "position")
+            | ("stack", "layers", "covers")
+            | ("fields", "fields", "length")
             | ("system", "groups", "parent")
             | ("system", "nodes", "group")
     )
@@ -249,7 +266,8 @@ fn an_optional_field_is_accepted_and_a_listed_value_is_too() {
             }
         }
         for f in s.fields.iter().filter(|f| !f.required) {
-            if matches!(f.name, "view") {
+            // `word` needs lengths, which is a rule.
+            if matches!(f.name, "view" | "word") {
                 continue;
             }
             let samples: Vec<Value> = match f.ty {
@@ -357,6 +375,12 @@ fn with_count(v: &Value, c: &Collection, n: usize) -> Value {
             if e.get("id").is_some() {
                 e["id"] = json!(format!("i{i}"));
             }
+            if e.get("date").is_some() {
+                e["date"] = json!(format!("2024-01-{:02}", i + 1));
+            }
+            if e.get("stack").is_some() {
+                e["stack"] = json!(format!("L{}", i % 2));
+            }
             if e.get("actor").is_some() {
                 e["actor"] = json!(if i % 2 == 0 { "a" } else { "b" });
             }
@@ -364,6 +388,16 @@ fn with_count(v: &Value, c: &Collection, n: usize) -> Value {
         })
         .collect();
     v[c.name] = Value::Array(elements);
+    // Every stack has a layer.
+    if c.name == "stacks" {
+        v["layers"] = (0..n)
+            .map(|i| json!({ "stack": format!("L{i}"), "label": "x" }))
+            .collect();
+    }
+    // A row has one cell per column.
+    if c.name == "columns" {
+        v["rows"][0]["cells"] = json!(vec!["x"; n]);
+    }
     v
 }
 
@@ -422,7 +456,84 @@ fn violations(kind: &str, view: Option<&str>) -> Vec<Vec<Mutation>> {
             vec![m(|v| v["items"][0]["actor"] = json!(""))],
             vec![m(|v| v["items"][1]["actor"] = json!("a"))],
         ],
-        ("flow", _) | ("tier", _) | ("hub_spoke", _) | ("venn", _) => vec![],
+        ("flow", _) | ("tier", _) | ("hub_spoke", _) => vec![],
+        ("venn", view) => {
+            let mut named = vec![
+                m(|v| v["intersections"] = json!([{ "sets": ["L0", "nope"], "label": "x" }])),
+                m(|v| v["intersections"] = json!([{ "sets": ["L0"], "label": "x" }])),
+                m(|v| v["intersections"] = json!([{ "sets": ["L0", "L0"], "label": "x" }])),
+            ];
+            if view == Some("tradeoff") {
+                named.push(m(|v| {
+                    v["intersections"] = json!([{ "sets": ["L0", "L1", "L2"], "label": "x" }])
+                }));
+            }
+            vec![
+                vec![m(|v| v["sets"][1]["label"] = json!("L0"))],
+                named,
+                vec![m(|v| {
+                    v["intersections"] = json!([
+                        { "sets": ["L0", "L1"], "label": "x" },
+                        { "sets": ["L1", "L0"], "label": "y" },
+                    ])
+                })],
+            ]
+        }
+        ("hierarchy", Some("decision")) => vec![
+            vec![m(|v| {
+                v["nodes"][2]["label"] = json!("L1");
+                push(
+                    v,
+                    "nodes",
+                    json!({ "label": "Y", "parent": "L1", "answer": "yes" }),
+                );
+                push(
+                    v,
+                    "nodes",
+                    json!({ "label": "Z", "parent": "L1", "answer": "no" }),
+                );
+            })],
+            vec![m(|v| {
+                v["nodes"][1]["id"] = json!("x");
+                v["nodes"][2]["id"] = json!("x");
+            })],
+            vec![
+                m(|v| v["nodes"][1]["parent"] = json!("missing")),
+                m(|v| v["nodes"][1]["parent"] = json!("L1")),
+            ],
+            vec![
+                m(|v| push(v, "nodes", json!({ "label": "Y" }))),
+                m(|v| {
+                    push(
+                        v,
+                        "nodes",
+                        json!({ "label": "Y", "parent": "Z", "answer": "a" }),
+                    );
+                    push(
+                        v,
+                        "nodes",
+                        json!({ "label": "Z", "parent": "Y", "answer": "a" }),
+                    );
+                }),
+            ],
+            vec![
+                m(|v| {
+                    v["nodes"][1].as_object_mut().unwrap().remove("answer");
+                }),
+                m(|v| v["nodes"][1]["answer"] = json!(" ")),
+                m(|v| v["nodes"][0]["answer"] = json!("yes")),
+            ],
+            vec![
+                m(|v| {
+                    push(
+                        v,
+                        "nodes",
+                        json!({ "label": "Y", "parent": "L1", "answer": "yes" }),
+                    )
+                }),
+                m(|v| v["nodes"][2]["answer"] = json!("yes")),
+            ],
+        ],
         ("hierarchy", view) => {
             let roots: Vec<Mutation> = match view {
                 Some("fishbone") => vec![
@@ -430,9 +541,15 @@ fn violations(kind: &str, view: Option<&str>) -> Vec<Vec<Mutation>> {
                     m(|v| v["nodes"] = Value::Array(labelled("L", 21))),
                 ],
                 None => vec![m(|v| v["nodes"] = Value::Array(labelled("L", 21)))],
-                _ => vec![m(|v| push(v, "nodes", json!({ "label": "Y" })))],
+                _ => vec![
+                    m(|v| push(v, "nodes", json!({ "label": "Y" }))),
+                    m(|v| {
+                        push(v, "nodes", json!({ "label": "Y", "parent": "Z" }));
+                        push(v, "nodes", json!({ "label": "Z", "parent": "Y" }));
+                    }),
+                ],
             };
-            vec![
+            let mut rules = vec![
                 vec![m(|v| {
                     push(v, "nodes", json!({ "label": "L0", "parent": "L0" }))
                 })],
@@ -445,6 +562,43 @@ fn violations(kind: &str, view: Option<&str>) -> Vec<Vec<Mutation>> {
                     m(|v| push(v, "nodes", json!({ "label": "Y", "parent": "Y" }))),
                 ],
                 roots,
+            ];
+            if view == Some("fishbone") {
+                rules.push(vec![m(|v| {
+                    push(v, "nodes", json!({ "label": "Y", "parent": "L0" }));
+                    push(v, "nodes", json!({ "label": "Z", "parent": "Y" }));
+                })]);
+            }
+            rules
+        }
+        ("timeline", Some("ordinal")) => {
+            fn period(v: &mut Value, start: &str, end: &str) {
+                push(
+                    v,
+                    "events",
+                    json!({ "start": start, "end": end, "label": "P" }),
+                );
+            }
+            vec![
+                vec![
+                    m(|v| v["events"][0]["start"] = json!("2024-01-01")),
+                    m(|v| {
+                        push(v, "events", json!({ "label": "P" }));
+                    }),
+                    m(|v| push(v, "events", json!({ "label": "P", "start": "2024-01-01" }))),
+                ],
+                vec![m(|v| period(v, "2024-02-01", "2024-01-01"))],
+                vec![
+                    m(|v| v["events"][1]["date"] = json!("2024-01-01")),
+                    m(|v| {
+                        v["events"][1] =
+                            json!({ "start": "2024-01-01", "end": "2024-01-01", "label": "P" })
+                    }),
+                ],
+                vec![
+                    m(|v| period(v, "nope", "2024-02-01")),
+                    m(|v| period(v, "2024-01-01", "nope")),
+                ],
             ]
         }
         ("timeline", _) => vec![
@@ -475,10 +629,89 @@ fn violations(kind: &str, view: Option<&str>) -> Vec<Vec<Mutation>> {
                 )
             })],
         ],
-        ("comparison", _) => vec![
-            vec![m(|v| push(v, "columns", json!({ "label": "label" })))],
-            vec![m(|v| v["rows"][0]["nope"] = json!("x"))],
-        ],
+        ("comparison", _) => vec![vec![
+            m(|v| v["rows"][0]["cells"] = json!(["a"])),
+            m(|v| v["rows"][0]["cells"] = json!(["a", "b", "c"])),
+        ]],
+        ("fields", _) => {
+            fn set(v: &mut Value, word: Value, lengths: &[Value]) {
+                v["word"] = word;
+                v["fields"] = lengths
+                    .iter()
+                    .map(|n| json!({ "label": "x", "length": n }))
+                    .collect();
+            }
+            vec![
+                vec![
+                    m(|v| set(v, json!(0), &[json!(1), json!(1)])),
+                    m(|v| set(v, Value::Null, &[json!(0), json!(1)])),
+                    m(|v| set(v, Value::Null, &[json!(-1), json!(1)])),
+                ],
+                vec![m(|v| set(v, Value::Null, &[Value::Null, json!(1)]))],
+                vec![m(|v| v["word"] = json!(8))],
+                vec![
+                    m(|v| set(v, json!(8), &[json!(6), json!(4)])),
+                    m(|v| set(v, json!(8), &[json!(12), json!(4)])),
+                    m(|v| set(v, json!(8), &[json!(4), json!(2)])),
+                    m(|v| set(v, json!(8), &[json!(4), Value::Null])),
+                ],
+                vec![m(|v| set(v, json!(8), &[json!(8), json!(128)]))],
+            ]
+        }
+        ("stack", _) => {
+            fn cover(v: &mut Value, of: &[&[&str]]) {
+                v["layers"] = json!([
+                    { "stack": "L0", "label": "a" },
+                    { "stack": "L0", "label": "b" },
+                    { "stack": "L0", "label": "c" },
+                ]);
+                for names in of {
+                    push(
+                        v,
+                        "layers",
+                        json!({ "stack": "L1", "label": "x", "covers": names }),
+                    );
+                }
+            }
+            vec![
+                vec![
+                    m(|v| v["stacks"][1]["label"] = json!("L0")),
+                    m(|v| push(v, "layers", json!({ "stack": "L0", "label": "L0" }))),
+                ],
+                vec![m(|v| {
+                    push(v, "layers", json!({ "stack": "nope", "label": "x" }))
+                })],
+                vec![
+                    m(|v| v["layers"][1]["stack"] = json!("L0")),
+                    m(|v| {
+                        for i in 0..8 {
+                            push(
+                                v,
+                                "layers",
+                                json!({ "stack": "L0", "label": format!("x{i}") }),
+                            )
+                        }
+                    }),
+                ],
+                vec![
+                    m(|v| cover(v, &[&["a", "c"]])),
+                    m(|v| cover(v, &[&["a", "a"]])),
+                    m(|v| cover(v, &[&["nope"]])),
+                    m(|v| cover(v, &[&[]])),
+                ],
+                vec![
+                    m(|v| v["layers"][0]["covers"] = json!(["L0"])),
+                    m(|v| {
+                        cover(v, &[&["a"]]);
+                        push(v, "layers", json!({ "stack": "L1", "label": "y" }));
+                    }),
+                ],
+                vec![
+                    m(|v| cover(v, &[&["b"], &["a"]])),
+                    m(|v| cover(v, &[&["a", "b"], &["b", "c"]])),
+                ],
+            ]
+        }
         ("state", _) => vec![
             vec![m(|v| push(v, "states", json!({ "label": "L0" })))],
             vec![m(|v| {
@@ -623,18 +856,6 @@ fn every_field_the_parser_reads_is_listed() {
                 .find(|c| c.name == name)
                 .unwrap();
             ensure(&mut v, &c);
-            if (*kind, name) == ("comparison", "rows") {
-                // A row takes any key as a cell, so the parser has no list: it refuses a key that
-                // is not a column instead.
-                v["rows"][0]["__probe__"] = json!("x");
-                let e = parse_json(&v.to_string()).unwrap_err().to_string();
-                assert!(e.contains("not a declared column"), "{e}");
-                assert_eq!(
-                    listed,
-                    BTreeSet::from(["label".to_string(), "<column>".to_string()])
-                );
-                continue;
-            }
             let read = fields_the_parser_reads(&v, Some((name, 0)));
             assert_eq!(read, listed, "{kind}: fields of {name}");
         }
@@ -649,7 +870,7 @@ fn an_unknown_kind_or_view_is_an_error_with_a_hint() {
         .contains("flow"));
     let e = schema("flow", Some("nope")).unwrap_err().to_string();
     assert!(e.contains("process") && e.contains("swimlane"), "{e}");
-    let e = schema("timeline", Some("nope")).unwrap_err().to_string();
+    let e = schema("matrix", Some("nope")).unwrap_err().to_string();
     assert!(e.contains("no views"), "{e}");
 }
 

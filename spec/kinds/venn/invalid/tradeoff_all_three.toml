@@ -1,0 +1,15 @@
+kind = "venn"
+view = "tradeoff"
+
+[[sets]]
+label = "A"
+
+[[sets]]
+label = "B"
+
+[[sets]]
+label = "C"
+
+[[intersections]]
+sets = ["A", "B", "C"]
+label = "all"

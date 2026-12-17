@@ -12,18 +12,12 @@ label = "Learning curve"
 
 [[rows]]
 label = "React"
-Performance = "★★★★"
-Ecosystem = "★★★★★"
-"Learning curve" = "★★★"
+cells = ["★★★★", "★★★★★", "★★★"]
 
 [[rows]]
 label = "Vue"
-Performance = "★★★★"
-Ecosystem = "★★★"
-"Learning curve" = "★★★★"
+cells = ["★★★★", "★★★", "★★★★"]
 
 [[rows]]
 label = "Svelte"
-Performance = "★★★★★"
-Ecosystem = "★★"
-"Learning curve" = "★★★★★"
+cells = ["★★★★★", "★★", "★★★★★"]

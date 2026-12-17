@@ -8,8 +8,8 @@ label = "Risk"
 
 [[rows]]
 label = "Plan A"
-Cost = "Low"
+cells = ["Low", ""]
 
 [[rows]]
 label = "Plan B"
-Risk = "High"
+cells = ["", "High"]

@@ -22,14 +22,16 @@ Declart v0.16+ uses a two-level structure:
 |------|-------|-------|
 | `flow` | `process` (default), `cycle`, `funnel`, `swimlane` | `view` optional — defaults to `process`. `swimlane` requires an `actor` per item |
 | `tier` | `pyramid` (default), `concentric` | Ranked levels (`pyramid`) or nested rings / onion (`concentric`) — `view` optional |
-| `hierarchy` | `org_chart`, `fishbone`, `mind_map` | `view` optional — `org_chart`/`fishbone` auto-selected by root count; `mind_map` must be explicit |
-| `timeline` | — | No view field |
+| `hierarchy` | `org_chart`, `fishbone`, `mind_map`, `decision` | `view` optional — `org_chart`/`fishbone` auto-selected by root count; `mind_map` and `decision` must be explicit |
+| `timeline` | `calendar` (default), `ordinal` | `ordinal` when the order is known but not the dates |
 | `matrix` | — | No view field |
 | `hub_spoke` | — | No view field |
-| `venn` | — | No view field |
+| `venn` | `overlap`, `tradeoff` | `view` optional — `overlap` default |
 | `comparison` | — | No view field |
 | `state` | — | No view field. States + directed transitions |
 | `system` | — | No view field. Nodes in nested groups + labelled links. At most 16 nodes, 6 groups, 24 links |
+| `stack` | — | No view field. 2–3 stacks of layers side by side; `covers` says which layers correspond |
+| `fields` | — | No view field. One thing divided in order into parts with a `length`; `word` is the length of a row |
 
 ## Workflow
 
@@ -270,6 +272,37 @@ label = "TypeScript"
 
 ---
 
+### Trade-off — Choose two of three
+
+**Prompt**: *"Create a Declart trade-off triangle for the CAP theorem. Use kind = 'venn' and view = 'tradeoff'."*
+
+```toml
+kind = "venn"
+view = "tradeoff"
+title = "CAP theorem"
+
+[[sets]]
+label = "Consistency"
+
+[[sets]]
+label = "Availability"
+
+[[sets]]
+label = "Partition tolerance"
+
+[[intersections]]
+sets = ["Consistency", "Partition tolerance"]
+label = "Refuse some requests"
+
+[[intersections]]
+sets = ["Availability", "Partition tolerance"]
+label = "Answer with older data"
+```
+
+> **Rule**: exactly 3 sets; each intersection names exactly 2 of them, and may be left out. For three things that are needed together use `hub_spoke`.
+
+---
+
 ### Timeline — Milestones and periods
 
 **Prompt**: *"Create a Declart timeline of 5 product launch milestones in 2024, using ISO dates."*
@@ -327,6 +360,26 @@ label = "GA Launch"
 ```
 
 > **Rule**: an event is a milestone (`date`) **or** a period (`start` + `end`) — never both. `end` is inclusive: `end = "2024-04"` runs through April 30. Periods render as bars below the axis and overlapping periods stack automatically. An event may carry `emphasis` and `status` like items in other kinds (a milestone gets a marker beside its label, a period a marker in its bar). There are no dependency or progress fields — timeline is a qualitative roadmap, not a Gantt scheduler.
+
+When there is an order but no calendar date, use `view = "ordinal"`. A `date` is then the name of a place in the order, and a period's `start` and `end` name two of those dates:
+
+```toml
+kind = "timeline"
+view = "ordinal"
+
+[[events]]
+date = "First"
+label = "Vacuum tubes"
+
+[[events]]
+date = "Second"
+label = "Transistors"
+
+[[events]]
+start = "First"
+end = "Second"
+label = "Central computing"
+```
 
 ---
 
@@ -452,20 +505,18 @@ label = "Ecosystem"
 
 [[rows]]
 label = "React"
-Performance = "★★★★"
-Ecosystem = "★★★★★"
+cells = ["★★★★", "★★★★★"]
 
 [[rows]]
 label = "Vue"
-Performance = "★★★★"
-Ecosystem = "★★★"
+cells = ["★★★★", "★★★"]
 
 [[rows]]
 label = "Svelte"
-Performance = "★★★★★"
+cells = ["★★★★★", ""]
 ```
 
-> **Limits**: 1–10 rows, 1–8 columns. Declare `[[columns]]` first for column order. Cell values are inline in each row, keyed by column label. Missing cells are rendered empty. Column label must not be `"label"` (reserved). Use TOML quoted keys (`"My Column" = "val"`) if a column name contains spaces.
+> **Limits**: 1–20 rows, 1–16 columns. `cells` lists one text per column, in the order of `[[columns]]`; write `""` for an empty cell. A row with too few or too many cells is an error. `[[columns]]` and `[[rows]]` take `emphasis`.
 
 ---
 
@@ -525,6 +576,53 @@ parent = "Supervised"
 ```
 
 > **Rule**: exactly one root node. `mind_map` must be set explicitly (never auto-selected). The root is centered; its subtree radiates outward. Use for learning maps, brainstorms, topic exploration.
+
+---
+
+### Decision — Questions that lead to a conclusion
+
+**Prompt**: *"Create a Declart decision tree for choosing a test. Use kind = 'hierarchy' and view = 'decision'; give every node except the first question the `answer` that leads to it."*
+
+```toml
+kind = "hierarchy"
+view = "decision"
+title = "Which test should this change get?"
+
+[[nodes]]
+label = "Does it change what the user sees?"
+
+[[nodes]]
+label = "Does it depend on layout?"
+parent = "Does it change what the user sees?"
+answer = "yes"
+
+[[nodes]]
+label = "Does it change a public function?"
+parent = "Does it change what the user sees?"
+answer = "no"
+
+[[nodes]]
+label = "Browser test"
+parent = "Does it depend on layout?"
+answer = "yes"
+
+[[nodes]]
+label = "Unit test"
+parent = "Does it depend on layout?"
+answer = "no"
+
+[[nodes]]
+label = "Unit test"
+parent = "Does it change a public function?"
+answer = "yes"
+
+[[nodes]]
+label = "No new test"
+parent = "Does it change a public function?"
+answer = "no"
+```
+
+> **Rule**: exactly one root (the first question); every other node has an `answer`, and a question has two or more different ones. Labels may repeat; if `parent` would name a repeated label, give that node an `id`. Paths do not join again. Use for classification criteria and "which one should I use" guides.
 
 ---
 
@@ -647,6 +745,119 @@ relation = "indirect"
 
 ---
 
+### Stack — Layered structures side by side
+
+**Prompt**: *"Generate a Declart stack diagram that sets the OSI model next to TCP/IP. Use kind = 'stack' with two `[[stacks]]`, list each stack's `[[layers]]` from top to bottom, and give every TCP/IP layer `covers` with the OSI layers it corresponds to."*
+
+```toml
+kind = "stack"
+title = "Two Views of a Network"
+
+[[stacks]]
+label = "OSI"
+
+[[stacks]]
+label = "TCP/IP"
+
+[[layers]]
+stack = "OSI"
+label = "Application"
+
+[[layers]]
+stack = "OSI"
+label = "Presentation"
+
+[[layers]]
+stack = "OSI"
+label = "Session"
+
+[[layers]]
+stack = "OSI"
+label = "Transport"
+
+[[layers]]
+stack = "OSI"
+label = "Network"
+
+[[layers]]
+stack = "OSI"
+label = "Data link"
+
+[[layers]]
+stack = "OSI"
+label = "Physical"
+
+[[layers]]
+stack = "TCP/IP"
+label = "Application layer"
+covers = ["Application", "Presentation", "Session"]
+
+[[layers]]
+stack = "TCP/IP"
+label = "Transport layer"
+covers = ["Transport"]
+
+[[layers]]
+stack = "TCP/IP"
+label = "Internet layer"
+covers = ["Network"]
+
+[[layers]]
+stack = "TCP/IP"
+label = "Link layer"
+covers = ["Data link", "Physical"]
+```
+
+> **Rule**: 2 or 3 stacks, 1–8 layers each, listed from top to bottom. `covers` names layers of the **first** stack that follow one another; in a stack that uses it, every layer has it. Leave it out everywhere when the stacks only differ in their layers. Never give heights. One list of layers is a `tier`.
+
+---
+
+### Fields — One thing divided into parts
+
+**Prompt**: *"Generate a Declart fields diagram of the IPv6 header. Use kind = 'fields' and word = 32, and list the `[[fields]]` in order with their `length` in bits."*
+
+```toml
+kind = "fields"
+title = "IPv6 header (bits)"
+word = 32
+
+[[fields]]
+label = "Version"
+length = 4
+
+[[fields]]
+label = "Traffic class"
+length = 8
+
+[[fields]]
+label = "Flow label"
+length = 20
+
+[[fields]]
+label = "Payload length"
+length = 16
+
+[[fields]]
+label = "Next header"
+length = 8
+
+[[fields]]
+label = "Hop limit"
+length = 8
+
+[[fields]]
+label = "Source address"
+length = 128
+
+[[fields]]
+label = "Destination address"
+length = 128
+```
+
+> **Rule**: 2–24 fields. `length` on all or none; only the last may lack it (an open length). `word` is the length of a row: every row must add up to it, and a longer field must start a row and fill whole rows. Never give widths; put the unit in `title`.
+
+---
+
 ### Status signals — health / severity per item
 
 **Prompt**: *"Generate a Declart flow showing a release pipeline where each step has a health status. Use the `status` field with values success / warning / critical / normal. `status` is orthogonal to `emphasis`."*
@@ -694,16 +905,19 @@ status = "normal"
 | Flow views | `kind = "flow"` + `view`: `process` (default), `cycle`, `funnel`, `swimlane` |
 | Swimlane actors | `view = "swimlane"` requires an `actor` on every item; ≥2 distinct actors |
 | Tier views | `kind = "tier"` + `view`: `pyramid` (default and only) |
-| Hierarchy nodes | `label` must be unique; `parent` references `id` (preferred) or `label` of another node |
+| Hierarchy nodes | `label` must be unique (it may repeat in `decision`); `parent` references `id` (preferred) or `label` of another node |
 | Hierarchy `id` | Add `id = "key"` to nodes for stable `parent` references that survive label renames |
-| Hierarchy views | `org_chart`, `fishbone`, `mind_map`. 1 root → `org_chart`; 2+ roots → `fishbone` (auto). `mind_map` must be explicit |
+| Hierarchy views | `org_chart`, `fishbone`, `mind_map`, `decision`. 1 root → `org_chart`; 2+ roots → `fishbone` (auto). `mind_map` and `decision` must be explicit |
+| Decision answers | `view = "decision"` requires an `answer` on every node but the root; a question has ≥2 answers, all different; ≤20 nodes |
 | Fishbone `effect` | Rendered as the spine-end effect label; falls back to `title` if omitted |
 | Matrix quadrants | Always exactly 4 `[[quadrants]]` entries |
 | Matrix items | Optional `[[items]]` with `quadrant` (position) to classify into quadrants (BCG/Gartner). Max 6 per quadrant |
 | Timeline dates | ISO 8601: `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` (must be a real calendar date) |
 | Timeline periods | `date` for a milestone, or `start` + `end` for a period (inclusive end) — not both |
-| Venn sets | Only 2 or 3 sets supported |
-| Comparison cells | Column label in each row must match an existing `[[columns]]` label |
+| Timeline `ordinal` | `date` is a name, used once; events are ordered as declared; `start` and `end` must name a declared `date` |
+| Venn sets | Only 2 or 3 sets supported; exactly 3 in `tradeoff` |
+| Venn intersections | `sets` lists two or more different declared set labels; exactly two in `tradeoff`. One intersection per combination |
+| Comparison cells | Each row has `cells = [...]`, exactly one text per `[[columns]]` entry in that order; `""` for an empty cell |
 | State roles | At most one `role = "initial"`; multiple `"terminal"` allowed. `from`/`to` reference state `id` or `label` |
 
 ## Validating LLM Output

@@ -1,0 +1,14 @@
+kind = "fields"
+title = "Double-precision number (bits)"
+
+[[fields]]
+label = "Sign"
+length = 1
+
+[[fields]]
+label = "Exponent"
+length = 11
+
+[[fields]]
+label = "Fraction"
+length = 52

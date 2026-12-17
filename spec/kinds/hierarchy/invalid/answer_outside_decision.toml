@@ -1,0 +1,9 @@
+kind = "hierarchy"
+
+[[nodes]]
+label = "CEO"
+
+[[nodes]]
+label = "CTO"
+parent = "CEO"
+answer = "yes"

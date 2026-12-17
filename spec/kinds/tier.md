@@ -90,7 +90,7 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `items[].label` | 3 items | 11 / 11 | 19 / 19 |
+| `items[].label` | 3 items | 8 / 11 | 15 / 21 |
 | `title` | 3 items | 64 / 82 | — / — |
 
 <!-- limits:end -->
@@ -109,6 +109,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 | `kind` | enum | yes | `tier` |
 | `view` | enum | no | `pyramid`, `concentric` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 
 **`items`** — 1 or more elements
 
@@ -127,6 +128,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 | `kind` | enum | yes | `tier` |
 | `view` | enum | no | `pyramid`, `concentric` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 
 **`items`** — 1 or more elements
 

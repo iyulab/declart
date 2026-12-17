@@ -10,7 +10,10 @@
 mod layout;
 mod route;
 
-use super::{font, status, svg::SvgBuilder};
+use super::{
+    font, status,
+    svg::{SvgBuilder, TITLE_INSET},
+};
 use crate::model::{Emphasis, LinkDirection, LinkRelation, SystemDiagram, SystemRole};
 use crate::render::theme::Theme;
 use layout::{layout_level, snap, snap_up, snap_up_even, LevelEdge, G};
@@ -127,6 +130,8 @@ pub(crate) struct Scene {
 
 /// Label sizes, measured once and shared by both orientations.
 struct Measured {
+    /// Width of the title on one line, at its usual size.
+    title_w: f32,
     nodes: Vec<(f32, f32, Vec<String>, f32)>,
     /// (text as set, width) per group label.
     group_labels: Vec<(String, f32, f32)>,
@@ -244,7 +249,12 @@ fn measure(d: &SystemDiagram, theme: &Theme) -> Measured {
             })
         })
         .collect();
+    let title_w = d
+        .title
+        .as_ref()
+        .map_or(0.0, |t| font::measure_text(t, theme.typography.title_size));
     Measured {
+        title_w,
         nodes,
         group_labels,
         base,
@@ -595,7 +605,13 @@ fn build(d: &SystemDiagram, m: &Measured, a: &Arranged) -> Scene {
         .collect();
 
     // Route the links, shortest first.
-    let node_rects: Vec<Rect> = nodes.iter().map(|n| n.rect).collect();
+    let mut node_rects: Vec<Rect> = nodes.iter().map(|n| n.rect).collect();
+    if d.title.is_some() {
+        // Links and their labels keep clear of the title as they do of a node.
+        let one_line = m.title_w <= width - 2.0 * TITLE_INSET;
+        let bottom = if one_line { 50.0 } else { 60.0 };
+        node_rects.push(Rect::new(0.0, 0.0, width, bottom));
+    }
     let group_rects: Vec<Rect> = groups.iter().map(|g| g.rect).collect();
     let label_rects: Vec<Rect> = groups.iter().map(|g| g.label_rect).collect();
     let centre = |r: &Rect| (r.x + r.w / 2.0, r.y + r.h / 2.0);

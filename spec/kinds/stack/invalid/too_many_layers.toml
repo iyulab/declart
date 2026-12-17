@@ -1,0 +1,47 @@
+kind = "stack"
+
+[[stacks]]
+label = "A"
+
+[[stacks]]
+label = "B"
+
+[[layers]]
+stack = "A"
+label = "a0"
+
+[[layers]]
+stack = "A"
+label = "a1"
+
+[[layers]]
+stack = "A"
+label = "a2"
+
+[[layers]]
+stack = "A"
+label = "a3"
+
+[[layers]]
+stack = "A"
+label = "a4"
+
+[[layers]]
+stack = "A"
+label = "a5"
+
+[[layers]]
+stack = "A"
+label = "a6"
+
+[[layers]]
+stack = "A"
+label = "a7"
+
+[[layers]]
+stack = "A"
+label = "a8"
+
+[[layers]]
+stack = "B"
+label = "b"

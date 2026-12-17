@@ -23,6 +23,7 @@ pub struct RawFlowDiagram {
     pub kind: String,
     pub view: Option<String>,
     pub title: Option<String>,
+    pub lang: Option<String>,
     #[serde(default)]
     pub items: Vec<RawFlowItem>,
 }
@@ -34,6 +35,7 @@ pub struct RawTierDiagram {
     pub kind: String,
     pub view: Option<String>,
     pub title: Option<String>,
+    pub lang: Option<String>,
     #[serde(default)]
     pub items: Vec<RawItem>,
 }
@@ -44,6 +46,7 @@ pub struct RawTierDiagram {
 pub struct RawMatrixDiagram {
     pub kind: String, // consumed by deny_unknown_fields; value already known from KindProbe
     pub title: Option<String>,
+    pub lang: Option<String>,
     pub x_axis: String,
     pub y_axis: String,
     pub x_low: Option<String>,
@@ -89,6 +92,7 @@ pub struct RawQuadrant {
 pub struct RawHubSpokeDiagram {
     pub kind: String,
     pub title: Option<String>,
+    pub lang: Option<String>,
     pub center: String,
     #[serde(default)]
     pub spokes: Vec<RawItem>,
@@ -99,7 +103,9 @@ pub struct RawHubSpokeDiagram {
 #[serde(deny_unknown_fields)]
 pub struct RawVennDiagram {
     pub kind: String,
+    pub view: Option<String>,
     pub title: Option<String>,
+    pub lang: Option<String>,
     #[serde(default)]
     pub sets: Vec<RawVennSet>,
     #[serde(default)]
@@ -124,7 +130,9 @@ pub struct RawVennIntersection {
 #[serde(deny_unknown_fields)]
 pub struct RawTimelineDiagram {
     pub kind: String,
+    pub view: Option<String>,
     pub title: Option<String>,
+    pub lang: Option<String>,
     #[serde(default)]
     pub events: Vec<RawTimelineEvent>,
 }
@@ -147,6 +155,7 @@ pub struct RawHierarchyDiagram {
     pub kind: String,
     pub view: Option<String>,
     pub title: Option<String>,
+    pub lang: Option<String>,
     pub effect: Option<String>,
     #[serde(default)]
     pub nodes: Vec<RawHierarchyNode>,
@@ -158,34 +167,49 @@ pub struct RawHierarchyNode {
     pub label: String,
     pub id: Option<String>,
     pub parent: Option<String>,
+    pub answer: Option<String>,
 }
 
-/// Raw representation for the comparison kind.
-/// Cells are declared inline within each row entry (no separate [[cells]] array).
+/// Raw representation for the comparison kind. A row lists its cells in the order of the columns.
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct RawComparisonDiagram {
     pub kind: String,
     pub title: Option<String>,
-    #[serde(default)]
-    pub rows: Vec<RawComparisonRow>,
+    pub lang: Option<String>,
     #[serde(default)]
     pub columns: Vec<RawComparisonColumn>,
-}
-
-/// A row entry in the comparison table. `label` identifies the row; all other string
-/// keys are treated as cell values keyed by column label.
-#[derive(Deserialize, Debug)]
-pub struct RawComparisonRow {
-    pub label: String,
-    /// Ordered so validation reports the same unknown key on every run.
-    #[serde(flatten)]
-    pub cells: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub rows: Vec<RawComparisonRow>,
 }
 
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct RawComparisonColumn {
+    pub label: String,
+    pub emphasis: Option<String>,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RawComparisonRow {
+    pub label: String,
+    pub emphasis: Option<String>,
+    pub cells: Vec<String>,
+}
+
+/// The shape rows had before `cells`: one key per column, named by the column's label. Read only to
+/// tell the writer of such a declaration how to change it.
+#[derive(Deserialize, Debug)]
+pub struct KeyedComparison {
+    #[serde(default)]
+    pub columns: Vec<KeyedComparisonColumn>,
+    #[serde(default)]
+    pub rows: Vec<std::collections::BTreeMap<String, serde::de::IgnoredAny>>,
+}
+
+#[derive(Deserialize, Debug)]
+pub struct KeyedComparisonColumn {
     pub label: String,
 }
 
@@ -195,6 +219,7 @@ pub struct RawComparisonColumn {
 pub struct RawStateDiagram {
     pub kind: String,
     pub title: Option<String>,
+    pub lang: Option<String>,
     #[serde(default)]
     pub states: Vec<RawStateNode>,
     #[serde(default)]
@@ -224,6 +249,7 @@ pub struct RawStateTransition {
 pub struct RawSystemDiagram {
     pub kind: String,
     pub title: Option<String>,
+    pub lang: Option<String>,
     #[serde(default)]
     pub groups: Vec<RawSystemGroup>,
     #[serde(default)]
@@ -259,4 +285,53 @@ pub struct RawSystemLink {
     pub label: Option<String>,
     pub direction: Option<String>,
     pub relation: Option<String>,
+}
+
+/// Raw representation for the fields kind.
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RawFieldsDiagram {
+    pub kind: String,
+    pub title: Option<String>,
+    pub lang: Option<String>,
+    pub word: Option<i64>,
+    #[serde(default)]
+    pub fields: Vec<RawFieldsPart>,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RawFieldsPart {
+    pub label: String,
+    pub length: Option<i64>,
+    pub emphasis: Option<String>,
+}
+
+/// Raw representation for the stack kind.
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RawStackDiagram {
+    pub kind: String,
+    pub title: Option<String>,
+    pub lang: Option<String>,
+    #[serde(default)]
+    pub stacks: Vec<RawStack>,
+    #[serde(default)]
+    pub layers: Vec<RawStackLayer>,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RawStack {
+    pub label: String,
+}
+
+/// A layer, listed from the top of its stack to the bottom. `covers` names layers of the first stack.
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RawStackLayer {
+    pub stack: String,
+    pub label: String,
+    pub covers: Option<Vec<String>>,
+    pub emphasis: Option<String>,
 }

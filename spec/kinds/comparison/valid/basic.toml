@@ -9,10 +9,8 @@ label = "Ecosystem"
 
 [[rows]]
 label = "React"
-Performance = "★★★★"
-Ecosystem = "★★★★★"
+cells = ["★★★★", "★★★★★"]
 
 [[rows]]
 label = "Vue"
-Performance = "★★★★"
-Ecosystem = "★★★"
+cells = ["★★★★", "★★★"]

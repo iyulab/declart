@@ -66,8 +66,8 @@ Beyond naming the four quadrants, you can classify items into them — the BCG g
 - `y_axis` is rendered to the left of the vertical center line, rotated 90°.
 - An axis end (`x_low`, `x_high`, `y_low`, `y_high`) is rendered at its end of the axis when the
   declaration names it and not otherwise — the engine adds no "Low" / "High" of its own, so a matrix
-  whose axes have no order (a confusion matrix) says nothing about direction. A name longer than a
-  sixth of its axis is cut with "…" and reported as `label_truncated`.
+  whose axes have no order (a confusion matrix) says nothing about direction. A name longer than
+  18% of its axis is cut with "…" and reported as `label_truncated`.
 - A quadrant label too long for its cell wraps onto up to three lines, then shrinks, and is cut with
   "…" only when it still does not fit.
 - Exactly 4 quadrants are required; more or fewer is a parse error.
@@ -158,6 +158,7 @@ What a declaration of this kind may contain, as `declart schema` and `schema()` 
 |-------|------|----------|------------------|
 | `kind` | enum | yes | `matrix` |
 | `title` | string | no |  |
+| `lang` | enum | no | `en`, `ko` — language of the text equivalent (`<title>`, `<desc>`) and the SVG root's `lang`; a regional tag such as `ko-KR` is accepted, English when omitted |
 | `x_axis` | string | yes |  |
 | `y_axis` | string | yes |  |
 | `x_low` | string | no |  |

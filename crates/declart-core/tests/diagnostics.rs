@@ -197,7 +197,7 @@ label = \"B\"
 label = \"c\"
 [[rows]]
 label = \"r\"
-c = \"v\"
+cells = [\"v\"]
 "
         .to_string(),
         state("A"),
@@ -302,6 +302,112 @@ fn a_very_long_label_is_cut_at_a_bound_and_reported_in_every_kind_that_fits_labe
                 .any(|d| d.code == DiagnosticCode::LabelTruncated && d.label == long),
             "{:?}",
             diagnostics.iter().map(|d| d.code).collect::<Vec<_>>()
+        );
+    }
+}
+
+/// The size of the `<text>` that shows exactly `label`, when one does.
+fn drawn_size(svg: &str, label: &str) -> Option<f32> {
+    let (before, _) = svg.split_once(&format!(">{label}</text>"))?;
+    let tag = &before[before.rfind("<text")?..];
+    let (_, rest) = tag.split_once("font-size=\"")?;
+    rest.split_once('"')?.0.parse().ok()
+}
+
+#[test]
+fn every_label_drawn_smaller_is_reported_in_every_kind() {
+    let items = |head: &str, label: &str| {
+        format!("{head}\n[[items]]\nlabel = \"{label}\"\n[[items]]\nlabel = \"B\"\n[[items]]\nlabel = \"C\"\n")
+    };
+    let nodes = |view: &str, label: &str| {
+        format!("kind = \"hierarchy\"\nview = \"{view}\"\n[[nodes]]\nlabel = \"R\"\n[[nodes]]\nlabel = \"{label}\"\nparent = \"R\"\n[[nodes]]\nlabel = \"S\"\n{}", if view == "fishbone" { "" } else { "parent = \"R\"\n" })
+    };
+    let matrix = |x: &str, quadrant: &str, item: &str| {
+        let rest = "[[quadrants]]\nlabel = \"q\"\n".repeat(3);
+        let item = if item.is_empty() {
+            String::new()
+        } else {
+            format!("[[items]]\nlabel = \"{item}\"\nquadrant = \"top-left\"\n")
+        };
+        format!("kind = \"matrix\"\nx_axis = \"{x}\"\ny_axis = \"Y\"\n[[quadrants]]\nlabel = \"{quadrant}\"\n{rest}{item}")
+    };
+    type Source<'a> = Box<dyn Fn(&str) -> String + 'a>;
+    let sources: Vec<(&str, Source)> = vec![
+        (
+            "process",
+            Box::new(|l| items("kind = \"flow\"\nview = \"process\"", l)),
+        ),
+        (
+            "cycle",
+            Box::new(|l| items("kind = \"flow\"\nview = \"cycle\"", l)),
+        ),
+        (
+            "funnel",
+            Box::new(|l| items("kind = \"flow\"\nview = \"funnel\"", l)),
+        ),
+        (
+            "pyramid",
+            Box::new(|l| items("kind = \"tier\"\nview = \"pyramid\"", l)),
+        ),
+        (
+            "concentric",
+            Box::new(|l| items("kind = \"tier\"\nview = \"concentric\"", l)),
+        ),
+        ("org_chart", Box::new(|l| nodes("org_chart", l))),
+        ("mind_map", Box::new(|l| nodes("mind_map", l))),
+        ("fishbone", Box::new(|l| nodes("fishbone", l))),
+        ("matrix axis", Box::new(|l| matrix(l, "q0", ""))),
+        ("matrix quadrant", Box::new(|l| matrix("X", l, ""))),
+        ("matrix header", Box::new(|l| matrix("X", l, "a"))),
+        ("matrix item", Box::new(|l| matrix("X", "q0", l))),
+        (
+            "timeline period",
+            Box::new(|l| {
+                format!("kind = \"timeline\"\n[[events]]\nlabel = \"{l}\"\nstart = \"2026-01\"\nend = \"2026-04\"\n[[events]]\nlabel = \"B\"\nstart = \"2026-05\"\nend = \"2026-12\"\n")
+            }),
+        ),
+    ];
+    let mut shrinks = std::collections::BTreeSet::new();
+    for (name, source) in &sources {
+        let (svg, quiet) = run(&source("Zz"));
+        assert!(quiet.is_empty(), "{name}: {quiet:?}");
+        let usual = drawn_size(&svg, "Zz").expect(name);
+        for n in 3..90 {
+            let label: String = "Abcdefghijklmnopqrstuvwxyz"
+                .chars()
+                .cycle()
+                .take(n)
+                .collect();
+            let (svg, diagnostics) = run(&source(&label));
+            let Some(size) = drawn_size(&svg, &label) else {
+                continue;
+            };
+            let reported = diagnostics
+                .iter()
+                .any(|d| d.code == DiagnosticCode::LabelShrunk && d.label == label);
+            // The other way round would fail on a shrink too small for the one decimal the SVG carries.
+            assert!(
+                reported || size >= usual,
+                "{name}: {n} letters at {size}, usually {usual}, not reported"
+            );
+            if reported {
+                shrinks.insert(*name);
+            }
+        }
+    }
+    // The check above says nothing about a kind whose label never shrank.
+    for name in [
+        "funnel",
+        "pyramid",
+        "concentric",
+        "matrix axis",
+        "matrix header",
+        "matrix item",
+        "timeline period",
+    ] {
+        assert!(
+            shrinks.contains(name),
+            "{name} was never set smaller: {shrinks:?}"
         );
     }
 }

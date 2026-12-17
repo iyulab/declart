@@ -67,14 +67,16 @@ let svg = render(&diagram, &DEFAULT_THEME)?;
 |------|-------|
 | `flow` | `process` (default), `cycle`, `funnel`, `swimlane` |
 | `tier` | `pyramid` (default), `concentric` |
-| `hierarchy` | `org_chart` (auto), `fishbone` (auto), `mind_map` |
-| `timeline` | — |
+| `hierarchy` | `org_chart` (auto), `fishbone` (auto), `mind_map`, `decision` |
+| `timeline` | `calendar` (default), `ordinal` |
 | `matrix` | — |
 | `hub_spoke` | — |
-| `venn` | — |
+| `venn` | `overlap` (default), `tradeoff` |
 | `comparison` | — |
 | `state` | — |
 | `system` | — |
+| `stack` | — |
+| `fields` | — |
 
 ## Semantic item attributes
 

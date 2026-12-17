@@ -61,6 +61,9 @@ pub enum FlowView {
 #[derive(Debug, Clone)]
 pub struct FlowDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub view: FlowView,
     pub items: Vec<FlowItem>,
 }
@@ -79,6 +82,9 @@ pub enum TierView {
 #[derive(Debug, Clone)]
 pub struct TierDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub view: TierView,
     pub items: Vec<Item>,
 }
@@ -89,26 +95,54 @@ pub enum HierarchyView {
     OrgChart,
     Fishbone,
     MindMap,
+    Decision,
 }
 
 /// A single node in a hierarchy diagram.
 /// `id` (if set) is the stable identifier for `parent` references; otherwise `label` is used.
 /// `parent` references another node's `id` (preferred) or `label`.
+/// `answer` (decision view only) is the answer to the parent's question that leads here.
 #[derive(Debug, Clone)]
 pub struct HierarchyNode {
     pub label: String,
     pub id: Option<String>,
     pub parent: Option<String>,
+    pub answer: Option<String>,
 }
 
-/// Model for Hierarchy diagrams (org_chart / fishbone views).
+/// Model for Hierarchy diagrams (org_chart / fishbone / mind_map / decision views).
 /// `effect` (fishbone only) is the spine-end label; falls back to `title` if absent.
 #[derive(Debug, Clone)]
 pub struct HierarchyDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub effect: Option<String>,
     pub view: HierarchyView,
     pub nodes: Vec<HierarchyNode>,
+}
+
+impl HierarchyDiagram {
+    /// The index of the node that `parent` of node `i` names: by `id`, else by `label`.
+    pub(crate) fn parent_of(&self, i: usize) -> Option<usize> {
+        let parent = self.nodes[i].parent.as_deref()?;
+        self.nodes
+            .iter()
+            .position(|n| n.id.as_deref() == Some(parent))
+            .or_else(|| self.nodes.iter().position(|n| n.label == parent))
+    }
+
+    /// The indexes of the nodes under each node, in the order they are declared.
+    pub(crate) fn children(&self) -> Vec<Vec<usize>> {
+        let mut children = vec![Vec::new(); self.nodes.len()];
+        for i in 0..self.nodes.len() {
+            if let Some(parent) = self.parent_of(i) {
+                children[parent].push(i);
+            }
+        }
+        children
+    }
 }
 
 /// An item placed inside a matrix quadrant. `quadrant` is the slot index 0–3
@@ -126,6 +160,9 @@ pub struct MatrixItem {
 #[derive(Debug, Clone)]
 pub struct MatrixDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub x_axis: String,
     pub y_axis: String,
     /// Optional names for the two ends of each axis. An end without one is not labelled.
@@ -143,6 +180,9 @@ pub struct MatrixDiagram {
 #[derive(Debug, Clone)]
 pub struct HubSpokeDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub center: String,
     pub spokes: Vec<Item>,
 }
@@ -160,17 +200,31 @@ pub struct VennIntersection {
     pub label: String,
 }
 
+/// How the sets of a Venn diagram relate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VennView {
+    /// Things may belong to every set at once.
+    Overlap,
+    /// Three qualities of which any two can be had together, never all three.
+    Tradeoff,
+}
+
 /// Model for the Venn diagram kind (2–3 sets).
 #[derive(Debug, Clone)]
 pub struct VennDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
+    pub view: VennView,
     pub sets: Vec<VennSet>,
     pub intersections: Vec<VennIntersection>,
 }
 
 /// When a timeline event happens: a single date (milestone) or an inclusive period.
 ///
-/// Dates are `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` strings exactly as declared.
+/// Dates are `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` strings exactly as declared; in the `ordinal` view
+/// they are the names of the points in the order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TimelineWhen {
     /// A milestone at one date.
@@ -198,10 +252,23 @@ pub struct TimelineEvent {
     pub status: Option<Status>,
 }
 
+/// View variant for a Timeline diagram — what a `date` is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TimelineView {
+    /// Calendar dates, placed in proportion to the time between them.
+    Calendar,
+    /// Names, placed at equal distances in the order they are declared.
+    Ordinal,
+}
+
 /// Model for the Timeline kind.
 #[derive(Debug, Clone)]
 pub struct TimelineDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
+    pub view: TimelineView,
     pub events: Vec<TimelineEvent>,
 }
 
@@ -236,27 +303,81 @@ pub(crate) struct OrgChartDiagram {
     pub nodes: Vec<OrgChartNode>,
 }
 
-/// A single cell in a comparison table.
+/// A column of a comparison table.
 #[derive(Debug, Clone)]
-pub struct ComparisonCell {
-    /// Label of the row this cell belongs to.
-    pub row: String,
-    /// Label of the column this cell belongs to.
-    pub column: String,
-    /// Display value for this cell. Empty string if omitted.
-    pub value: String,
+pub struct ComparisonColumn {
+    pub label: String,
+    pub emphasis: Option<Emphasis>,
 }
 
-/// Model for the Comparison table kind — rows × columns with optional cell values.
+/// A row of a comparison table.
+#[derive(Debug, Clone)]
+pub struct ComparisonRow {
+    pub label: String,
+    pub emphasis: Option<Emphasis>,
+    /// One text per column, in the order of the columns. An empty text is an empty cell.
+    pub cells: Vec<String>,
+}
+
+/// Model for the Comparison table kind — rows × columns of text.
 #[derive(Debug, Clone)]
 pub struct ComparisonDiagram {
     pub title: Option<String>,
-    /// Row labels (items being compared).
-    pub rows: Vec<String>,
-    /// Column labels (criteria / attributes).
-    pub columns: Vec<String>,
-    /// Cell values. Missing (row, column) combinations are treated as empty.
-    pub cells: Vec<ComparisonCell>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
+    /// Criteria / attributes / points in time.
+    pub columns: Vec<ComparisonColumn>,
+    /// The items compared.
+    pub rows: Vec<ComparisonRow>,
+}
+
+/// One of the stacks of layers standing side by side.
+#[derive(Debug, Clone)]
+pub struct Stack {
+    pub label: String,
+    /// From top to bottom.
+    pub layers: Vec<StackLayer>,
+}
+
+/// A layer of a stack.
+#[derive(Debug, Clone)]
+pub struct StackLayer {
+    pub label: String,
+    pub emphasis: Option<Emphasis>,
+    /// The layers of the first stack this one corresponds to, as positions in it.
+    pub covers: Option<std::ops::Range<usize>>,
+}
+
+/// One part of what a [`FieldsDiagram`] divides. Only the last part may lack a `length` that the
+/// others have: its length is open.
+#[derive(Debug, Clone)]
+pub struct FieldsPart {
+    pub label: String,
+    pub length: Option<u64>,
+    pub emphasis: Option<Emphasis>,
+}
+
+/// Model for the Fields kind — one thing divided without gaps into parts, in order: a packet
+/// header, an instruction, an address. `word` is the length of a row.
+#[derive(Debug, Clone)]
+pub struct FieldsDiagram {
+    pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
+    pub word: Option<u64>,
+    pub fields: Vec<FieldsPart>,
+}
+
+/// Model for the Stack kind — two or three stacks of layers, compared side by side.
+#[derive(Debug, Clone)]
+pub struct StackDiagram {
+    pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
+    pub stacks: Vec<Stack>,
 }
 
 /// Semantic lifecycle role for a state node.
@@ -302,6 +423,9 @@ pub struct StateTransition {
 #[derive(Debug, Clone)]
 pub struct StateDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub states: Vec<StateNode>,
     pub transitions: Vec<StateTransition>,
 }
@@ -374,6 +498,9 @@ pub struct SystemLink {
 #[derive(Debug, Clone)]
 pub struct SystemDiagram {
     pub title: Option<String>,
+    /// Language of the diagram's text, a BCP 47 tag (`en`, `ko`); decides the language of the
+    /// text equivalent (`<title>`, `<desc>`) and sets `lang` on the SVG root. `None` is English.
+    pub lang: Option<String>,
     pub groups: Vec<SystemGroup>,
     pub nodes: Vec<SystemNode>,
     pub links: Vec<SystemLink>,
@@ -392,6 +519,8 @@ pub enum Diagram {
     Comparison(ComparisonDiagram),
     State(StateDiagram),
     System(SystemDiagram),
+    Stack(StackDiagram),
+    Fields(FieldsDiagram),
 }
 
 #[cfg(test)]
@@ -423,6 +552,7 @@ mod tests {
     #[test]
     fn matrix_diagram_holds_quadrants() {
         let d = MatrixDiagram {
+            lang: None,
             title: None,
             x_axis: "Effort".to_string(),
             y_axis: "Impact".to_string(),
@@ -446,6 +576,7 @@ mod tests {
     #[test]
     fn flow_diagram_holds_view_and_items() {
         let d = FlowDiagram {
+            lang: None,
             title: Some("PDCA".to_string()),
             view: FlowView::Cycle,
             items: vec![FlowItem {
@@ -473,6 +604,7 @@ mod tests {
     #[test]
     fn flow_diagram_holds_swimlane_view() {
         let d = FlowDiagram {
+            lang: None,
             title: None,
             view: FlowView::Swimlane,
             items: vec![
@@ -497,6 +629,7 @@ mod tests {
     #[test]
     fn tier_diagram_holds_view_and_items() {
         let d = TierDiagram {
+            lang: None,
             title: Some("Maslow".to_string()),
             view: TierView::Pyramid,
             items: vec![Item {
@@ -512,6 +645,7 @@ mod tests {
     #[test]
     fn hierarchy_diagram_holds_view_and_nodes() {
         let d = HierarchyDiagram {
+            lang: None,
             title: Some("Org".to_string()),
             effect: None,
             view: HierarchyView::OrgChart,
@@ -519,6 +653,7 @@ mod tests {
                 label: "CEO".to_string(),
                 id: None,
                 parent: None,
+                answer: None,
             }],
         };
         assert_eq!(d.view, HierarchyView::OrgChart);
@@ -528,6 +663,7 @@ mod tests {
     #[test]
     fn state_diagram_holds_states_and_transitions() {
         let d = StateDiagram {
+            lang: None,
             title: Some("Order".to_string()),
             states: vec![
                 StateNode {

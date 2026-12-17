@@ -1,0 +1,20 @@
+kind = "venn"
+view = "tradeoff"
+title = "CAP theorem"
+
+[[sets]]
+label = "Consistency"
+
+[[sets]]
+label = "Availability"
+
+[[sets]]
+label = "Partition tolerance"
+
+[[intersections]]
+sets = ["Consistency", "Partition tolerance"]
+label = "Refuse some requests"
+
+[[intersections]]
+sets = ["Availability", "Partition tolerance"]
+label = "Answer with older data"

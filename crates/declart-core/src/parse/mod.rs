@@ -3,12 +3,13 @@ mod raw;
 use crate::date::PartialDate;
 use crate::error::DeclartError;
 use crate::model::{
-    ComparisonCell, ComparisonDiagram, Diagram, Emphasis, FlowDiagram, FlowItem, FlowView,
-    HierarchyDiagram, HierarchyNode, HierarchyView, HubSpokeDiagram, Item, LinkDirection,
-    LinkRelation, MatrixDiagram, StateDiagram, StateNode, StateRole, StateTransition, Status,
-    SystemDiagram, SystemGroup, SystemLink, SystemNode, SystemRole, TierDiagram, TierView,
-    TimelineDiagram, TimelineEvent, TimelineWhen, TransitionKind, VennDiagram, VennIntersection,
-    VennSet,
+    ComparisonColumn, ComparisonDiagram, ComparisonRow, Diagram, Emphasis, FieldsDiagram,
+    FieldsPart, FlowDiagram, FlowItem, FlowView, HierarchyDiagram, HierarchyNode, HierarchyView,
+    HubSpokeDiagram, Item, LinkDirection, LinkRelation, MatrixDiagram, Stack, StackDiagram,
+    StackLayer, StateDiagram, StateNode, StateRole, StateTransition, Status, SystemDiagram,
+    SystemGroup, SystemLink, SystemNode, SystemRole, TierDiagram, TierView, TimelineDiagram,
+    TimelineEvent, TimelineView, TimelineWhen, TransitionKind, VennDiagram, VennIntersection,
+    VennSet, VennView,
 };
 
 pub fn parse(input: &str) -> Result<Diagram, DeclartError> {
@@ -26,9 +27,11 @@ pub fn parse(input: &str) -> Result<Diagram, DeclartError> {
         "hub_spoke" => { let raw: raw::RawHubSpokeDiagram = toml::from_str(input)?; validate_hub_spoke(raw) }
         "venn" => { let raw: raw::RawVennDiagram = toml::from_str(input)?; validate_venn(raw) }
         "timeline" => { let raw: raw::RawTimelineDiagram = toml::from_str(input)?; validate_timeline(raw) }
-        "comparison" => { let raw: raw::RawComparisonDiagram = toml::from_str(input)?; validate_comparison(raw) }
+        "comparison" => { let raw: raw::RawComparisonDiagram = toml::from_str(input).map_err(|e| keyed_cells(toml::from_str(input).ok(), e))?; validate_comparison(raw) }
         "state" => { let raw: raw::RawStateDiagram = toml::from_str(input)?; validate_state(raw) }
         "system" => { let raw: raw::RawSystemDiagram = toml::from_str(input)?; validate_system(raw) }
+        "stack" => { let raw: raw::RawStackDiagram = toml::from_str(input)?; validate_stack(raw) }
+        "fields" => { let raw: raw::RawFieldsDiagram = toml::from_str(input)?; validate_fields(raw) }
         other => Err(DeclartError::UnknownKind(other.to_string())),
     }
 }
@@ -47,6 +50,8 @@ pub const KINDS: &[&str] = &[
     "comparison",
     "state",
     "system",
+    "stack",
+    "fields",
 ];
 
 // ---- The rules the parser enforces, named so `schema` reads the same numbers -----------------
@@ -110,7 +115,9 @@ pub(crate) fn names<T>(table: &[(&'static str, T)]) -> Vec<&'static str> {
 
 pub(crate) const FLOW_VIEWS: &[&str] = &["process", "cycle", "funnel", "swimlane"];
 pub(crate) const TIER_VIEWS: &[&str] = &["pyramid", "concentric"];
-pub(crate) const HIERARCHY_VIEWS: &[&str] = &["org_chart", "fishbone", "mind_map"];
+pub(crate) const HIERARCHY_VIEWS: &[&str] = &["org_chart", "fishbone", "mind_map", "decision"];
+pub(crate) const TIMELINE_VIEWS: &[&str] = &["calendar", "ordinal"];
+pub(crate) const VENN_VIEWS: &[&str] = &["overlap", "tradeoff"];
 
 pub(crate) const CYCLE_MIN_ITEMS: usize = 2;
 pub(crate) const FUNNEL_MIN_ITEMS: usize = 2;
@@ -118,15 +125,26 @@ pub(crate) const FUNNEL_MAX_ITEMS: usize = 10;
 pub(crate) const SWIMLANE_MIN_ACTORS: usize = 2;
 pub(crate) const FISHBONE_MIN_CATEGORIES: usize = 2;
 pub(crate) const FISHBONE_MAX_CATEGORIES: usize = 20;
+/// A question and its two answers.
+pub(crate) const DECISION_MIN_NODES: usize = 3;
+pub(crate) const DECISION_MAX_NODES: usize = 20;
 pub(crate) const MATRIX_QUADRANT_COUNT: usize = 4;
 pub(crate) const MAX_ITEMS_PER_QUADRANT: usize = 6;
 pub(crate) const VENN_MIN_SETS: usize = 2;
 pub(crate) const VENN_MAX_SETS: usize = 3;
+pub(crate) const TRADEOFF_SETS: usize = 3;
+pub(crate) const FIELDS_MIN_FIELDS: usize = 2;
+pub(crate) const FIELDS_MAX_FIELDS: usize = 24;
+pub(crate) const FIELDS_MAX_ROWS: u64 = 16;
 pub(crate) const TIMELINE_MIN_EVENTS: usize = 2;
+pub(crate) const ORDINAL_MIN_DATES: usize = 2;
 pub(crate) const HUB_SPOKE_MIN_SPOKES: usize = 2;
+pub(crate) const STACK_MIN_STACKS: usize = 2;
+pub(crate) const STACK_MAX_STACKS: usize = 3;
+pub(crate) const STACK_MAX_LAYERS: usize = 8;
 pub(crate) const STATE_MIN_STATES: usize = 2;
-pub(crate) const COMPARISON_MAX_ROWS: usize = 10;
-pub(crate) const COMPARISON_MAX_COLUMNS: usize = 8;
+pub(crate) const COMPARISON_MAX_ROWS: usize = 20;
+pub(crate) const COMPARISON_MAX_COLUMNS: usize = 16;
 
 /// The views a kind accepts, in declaration order. Empty for a kind without a `view` field; `None`
 /// for a kind that does not exist.
@@ -135,7 +153,9 @@ pub fn views(kind: &str) -> Option<&'static [&'static str]> {
         "flow" => Some(FLOW_VIEWS),
         "tier" => Some(TIER_VIEWS),
         "hierarchy" => Some(HIERARCHY_VIEWS),
-        "timeline" | "matrix" | "hub_spoke" | "venn" | "comparison" | "state" | "system" => {
+        "timeline" => Some(TIMELINE_VIEWS),
+        "venn" => Some(VENN_VIEWS),
+        "matrix" | "hub_spoke" | "comparison" | "state" | "system" | "stack" | "fields" => {
             Some(&[])
         }
         _ => None,
@@ -181,9 +201,11 @@ pub fn parse_json(input: &str) -> Result<Diagram, DeclartError> {
         "hub_spoke" => { let raw: raw::RawHubSpokeDiagram = serde_json::from_str(input)?; validate_hub_spoke(raw) }
         "venn" => { let raw: raw::RawVennDiagram = serde_json::from_str(input)?; validate_venn(raw) }
         "timeline" => { let raw: raw::RawTimelineDiagram = serde_json::from_str(input)?; validate_timeline(raw) }
-        "comparison" => { let raw: raw::RawComparisonDiagram = serde_json::from_str(input)?; validate_comparison(raw) }
+        "comparison" => { let raw: raw::RawComparisonDiagram = serde_json::from_str(input).map_err(|e| keyed_cells(serde_json::from_str(input).ok(), e))?; validate_comparison(raw) }
         "state" => { let raw: raw::RawStateDiagram = serde_json::from_str(input)?; validate_state(raw) }
         "system" => { let raw: raw::RawSystemDiagram = serde_json::from_str(input)?; validate_system(raw) }
+        "stack" => { let raw: raw::RawStackDiagram = serde_json::from_str(input)?; validate_stack(raw) }
+        "fields" => { let raw: raw::RawFieldsDiagram = serde_json::from_str(input)?; validate_fields(raw) }
         other => Err(DeclartError::UnknownKind(other.to_string())),
     }
 }
@@ -197,6 +219,26 @@ pub fn parse_auto(input: &str) -> Result<Diagram, DeclartError> {
     } else {
         parse(input)
     }
+}
+
+/// The declaration's `lang`: a BCP 47 tag whose primary subtag names a language the text
+/// equivalent can be written in. Kept as written; an unsupported tag is an error rather
+/// than a silent fall-back to English, which would put English under a page marked otherwise.
+fn parse_lang(lang: Option<String>) -> Result<Option<String>, DeclartError> {
+    let Some(tag) = lang else {
+        return Ok(None);
+    };
+    if crate::describe::Lang::from_tag(&tag).is_none() {
+        return Err(DeclartError::InvalidValue {
+            field: "lang".to_string(),
+            value: tag,
+            hint: format!(
+                "the text equivalent can be written in: {}",
+                crate::describe::Lang::TAGS.join(", ")
+            ),
+        });
+    }
+    Ok(Some(tag.trim().to_string()))
 }
 
 fn parse_emphasis(s: Option<&str>) -> Result<Option<Emphasis>, DeclartError> {
@@ -332,6 +374,7 @@ fn validate_flow(raw: raw::RawFlowDiagram) -> Result<Diagram, DeclartError> {
     let items = parse_flow_items(raw.items)?;
     Ok(Diagram::Flow(FlowDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         view,
         items,
     }))
@@ -356,6 +399,7 @@ fn validate_tier(raw: raw::RawTierDiagram) -> Result<Diagram, DeclartError> {
     let items = parse_items(raw.items)?;
     Ok(Diagram::Tier(TierDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         view,
         items,
     }))
@@ -370,7 +414,9 @@ fn validate_hierarchy(raw: raw::RawHierarchyDiagram) -> Result<Diagram, DeclartE
     // Build identifier sets. Each node is identified by its id (if set) or label.
     let labels: std::collections::HashSet<&str> =
         raw.nodes.iter().map(|n| n.label.as_str()).collect();
-    if labels.len() != raw.nodes.len() {
+    // Different paths of a decision may end in the same conclusion or ask the same question again.
+    let decision = raw.view.as_deref() == Some("decision");
+    if !decision && labels.len() != raw.nodes.len() {
         return Err(DeclartError::InvalidValue {
             field: "label".to_string(),
             value: "(duplicate)".to_string(),
@@ -402,7 +448,18 @@ fn validate_hierarchy(raw: raw::RawHierarchyDiagram) -> Result<Diagram, DeclartE
                     hint: "parent must reference an existing node id or label".to_string(),
                 });
             }
-            if node_key == parent.as_str() || node.label == *parent {
+            let same_label = raw.nodes.iter().filter(|n| n.label == *parent).count();
+            if !ids.contains(parent.as_str()) && same_label > 1 {
+                return Err(DeclartError::InvalidValue {
+                    field: "parent".to_string(),
+                    value: parent.clone(),
+                    hint: format!(
+                        "{same_label} nodes are labelled \"{parent}\". Give the one you mean an `id` and name that in `parent`"
+                    ),
+                });
+            }
+            let by_label = !ids.contains(parent.as_str()) || !decision;
+            if node_key == parent.as_str() || (by_label && node.label == *parent) {
                 return Err(DeclartError::InvalidValue {
                     field: "parent".to_string(),
                     value: parent.clone(),
@@ -420,6 +477,29 @@ fn validate_hierarchy(raw: raw::RawHierarchyDiagram) -> Result<Diagram, DeclartE
             hint: "At least one root node (with no parent) is required".to_string(),
         });
     }
+    if root_count > 0 {
+        // Every node must hang from a root: a ring of parents has no place in the tree.
+        let parent_of = |i: usize| -> Option<usize> {
+            let parent = raw.nodes[i].parent.as_deref()?;
+            raw.nodes
+                .iter()
+                .position(|n| n.id.as_deref() == Some(parent))
+                .or_else(|| raw.nodes.iter().position(|n| n.label == parent))
+        };
+        for i in 0..raw.nodes.len() {
+            let above = std::iter::successors(Some(i), |&n| parent_of(n));
+            if above.take(raw.nodes.len() + 1).count() > raw.nodes.len() {
+                return Err(DeclartError::InvalidValue {
+                    field: "parent".to_string(),
+                    value: raw.nodes[i].parent.clone().unwrap_or_default(),
+                    hint: format!(
+                        "\"{}\" does not hang from a root: its parents lead back around. Remove the parent of one node in the ring",
+                        raw.nodes[i].label
+                    ),
+                });
+            }
+        }
+    }
     let view = match raw.view.as_deref() {
         None => {
             if root_count == 1 {
@@ -431,6 +511,7 @@ fn validate_hierarchy(raw: raw::RawHierarchyDiagram) -> Result<Diagram, DeclartE
         Some("org_chart") => HierarchyView::OrgChart,
         Some("fishbone") => HierarchyView::Fishbone,
         Some("mind_map") => HierarchyView::MindMap,
+        Some("decision") => HierarchyView::Decision,
         Some(other) => {
             return Err(DeclartError::InvalidValue {
                 field: "view".to_string(),
@@ -448,6 +529,14 @@ fn validate_hierarchy(raw: raw::RawHierarchyDiagram) -> Result<Diagram, DeclartE
                 field: "parent".to_string(),
                 value: format!("{root_count} root nodes"),
                 hint: "org_chart and mind_map views require exactly one root node".to_string(),
+            })
+        }
+        HierarchyView::Decision if root_count != 1 => {
+            return Err(DeclartError::InvalidValue {
+                field: "parent".to_string(),
+                value: format!("{root_count} root nodes"),
+                hint: "a decision starts from one question: exactly one node has no `parent`"
+                    .to_string(),
             })
         }
         HierarchyView::Fishbone if root_count < FISHBONE_MIN_CATEGORIES => {
@@ -468,6 +557,25 @@ fn validate_hierarchy(raw: raw::RawHierarchyDiagram) -> Result<Diagram, DeclartE
         }
         _ => {}
     }
+    if view == HierarchyView::Fishbone {
+        let is_category = |n: &raw::RawHierarchyNode, parent: &str| {
+            n.parent.is_none() && (n.id.as_deref() == Some(parent) || n.label == parent)
+        };
+        for node in &raw.nodes {
+            let Some(parent) = &node.parent else { continue };
+            if !raw.nodes.iter().any(|n| is_category(n, parent)) {
+                return Err(DeclartError::InvalidValue {
+                    field: "parent".to_string(),
+                    value: parent.clone(),
+                    hint: format!(
+                        "the fishbone view has two levels, so the parent of \"{}\" must be a cause category (a node with no parent). Use the org_chart or mind_map view for a deeper tree",
+                        node.label
+                    ),
+                });
+            }
+        }
+    }
+
     let nodes = raw
         .nodes
         .into_iter()
@@ -475,14 +583,113 @@ fn validate_hierarchy(raw: raw::RawHierarchyDiagram) -> Result<Diagram, DeclartE
             label: n.label,
             id: n.id,
             parent: n.parent,
+            answer: n.answer,
         })
         .collect();
-    Ok(Diagram::Hierarchy(HierarchyDiagram {
+    let diagram = HierarchyDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         effect: raw.effect,
         view,
         nodes,
-    }))
+    };
+    check_answers(&diagram)?;
+    Ok(Diagram::Hierarchy(diagram))
+}
+
+/// The `answer` of every node: in the `decision` view all but the root have one and the answers to
+/// one question differ; no other view takes them.
+fn check_answers(d: &HierarchyDiagram) -> Result<(), DeclartError> {
+    let invalid = |value: &str, hint: String| {
+        Err(DeclartError::InvalidValue {
+            field: "answer".to_string(),
+            value: value.to_string(),
+            hint,
+        })
+    };
+    if d.view != HierarchyView::Decision {
+        return match d.nodes.iter().find_map(|n| n.answer.as_deref()) {
+            Some(answer) => invalid(
+                answer,
+                "`answer` belongs to the decision view. Add `view = \"decision\"`, or remove it"
+                    .to_string(),
+            ),
+            None => Ok(()),
+        };
+    }
+    if d.nodes.len() < DECISION_MIN_NODES {
+        return Err(DeclartError::TooFewItems {
+            kind: "hierarchy/decision",
+            min: DECISION_MIN_NODES,
+            got: d.nodes.len(),
+        });
+    }
+    if d.nodes.len() > DECISION_MAX_NODES {
+        return Err(DeclartError::InvalidValue {
+            field: "nodes".to_string(),
+            value: format!("{} nodes", d.nodes.len()),
+            hint: format!(
+                "the decision view takes at most {DECISION_MAX_NODES} nodes. Draw a branch as a diagram of its own"
+            ),
+        });
+    }
+
+    let children = d.children();
+    let Some(root) = d.nodes.iter().position(|n| n.parent.is_none()) else {
+        return Ok(());
+    };
+    if let Some(answer) = &d.nodes[root].answer {
+        return invalid(
+            answer,
+            format!(
+                "\"{}\" is the first question, so no answer leads to it. Remove its `answer`",
+                d.nodes[root].label
+            ),
+        );
+    }
+    // From the root down, so every node can be pointed at by the answers that lead to it — labels
+    // may repeat, the answers to one question may not.
+    let mut open = std::collections::VecDeque::from([(root, String::new())]);
+    while let Some((question, path)) = open.pop_front() {
+        let place = if path.is_empty() {
+            format!("the first question, \"{}\"", d.nodes[question].label)
+        } else {
+            format!("\"{}\" (at {path})", d.nodes[question].label)
+        };
+        let mut seen: Vec<&str> = Vec::new();
+        for &child in &children[question] {
+            let answer = d.nodes[child].answer.as_deref().unwrap_or("");
+            if answer.trim().is_empty() {
+                return invalid(
+                    answer,
+                    format!(
+                        "\"{}\" needs an `answer`: the answer to {place} that leads to it",
+                        d.nodes[child].label
+                    ),
+                );
+            }
+            if seen.contains(&answer) {
+                return invalid(
+                    answer,
+                    format!("two nodes have this answer to {place}. Each answer leads to one node"),
+                );
+            }
+            seen.push(answer);
+            let below = if path.is_empty() {
+                answer.to_string()
+            } else {
+                format!("{path} › {answer}")
+            };
+            open.push_back((child, below));
+        }
+        if let [only] = seen[..] {
+            return invalid(
+                only,
+                format!("this is the only answer to {place}. A question needs two or more: add what the other answers lead to"),
+            );
+        }
+    }
+    Ok(())
 }
 
 fn validate_matrix(raw: raw::RawMatrixDiagram) -> Result<Diagram, DeclartError> {
@@ -568,6 +775,7 @@ fn validate_matrix(raw: raw::RawMatrixDiagram) -> Result<Diagram, DeclartError> 
 
     Ok(Diagram::Matrix(MatrixDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         x_axis: raw.x_axis,
         y_axis: raw.y_axis,
         x_low: raw.x_low,
@@ -601,6 +809,19 @@ fn validate_venn(raw: raw::RawVennDiagram) -> Result<Diagram, DeclartError> {
             hint: format!("Venn diagrams require exactly {VENN_MIN_SETS} or {VENN_MAX_SETS} sets"),
         });
     }
+    let (_, view) = checked_view("venn", raw.view.as_deref())?;
+    let view = match view {
+        Some("tradeoff") => VennView::Tradeoff,
+        _ => VennView::Overlap,
+    };
+    if view == VennView::Tradeoff && n != TRADEOFF_SETS {
+        return Err(DeclartError::InvalidValue {
+            field: "sets".to_string(),
+            value: format!("{n} sets"),
+            hint: format!("the tradeoff view takes exactly {TRADEOFF_SETS} sets: any two can be had together, never all three"),
+        });
+    }
+    check_intersections(&raw, view)?;
     let sets = raw
         .sets
         .into_iter()
@@ -616,9 +837,76 @@ fn validate_venn(raw: raw::RawVennDiagram) -> Result<Diagram, DeclartError> {
         .collect();
     Ok(Diagram::Venn(VennDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
+        view,
         sets,
         intersections,
     }))
+}
+
+/// Every intersection names a region of the picture, and no two name the same one.
+fn check_intersections(raw: &raw::RawVennDiagram, view: VennView) -> Result<(), DeclartError> {
+    let invalid = |field: &str, value: String, hint: String| {
+        Err(DeclartError::InvalidValue {
+            field: field.to_string(),
+            value,
+            hint,
+        })
+    };
+    let names: Vec<&str> = raw.sets.iter().map(|s| s.label.as_str()).collect();
+    if let Some(i) = (1..names.len()).find(|&i| names[..i].contains(&names[i])) {
+        return invalid(
+            "label",
+            names[i].to_string(),
+            "two sets have this label, and an intersection names its sets by label".to_string(),
+        );
+    }
+    let mut regions: Vec<Vec<usize>> = Vec::new();
+    for intersection in &raw.intersections {
+        let label = &intersection.label;
+        let mut region = Vec::new();
+        for set in &intersection.sets {
+            match names.iter().position(|n| n == set) {
+                Some(i) => region.push(i),
+                None => {
+                    return invalid(
+                        "sets",
+                        set.clone(),
+                        format!(
+                            "the intersection \"{label}\" names a set that is not declared. The sets are: {}",
+                            names.join(", ")
+                        ),
+                    )
+                }
+            }
+        }
+        region.sort_unstable();
+        region.dedup();
+        let named = intersection.sets.join(", ");
+        if region.len() < 2 || region.len() != intersection.sets.len() {
+            return invalid(
+                "sets",
+                named,
+                format!("the intersection \"{label}\" must name two or more different sets"),
+            );
+        }
+        if view == VennView::Tradeoff && region.len() != 2 {
+            return invalid(
+                "sets",
+                named,
+                format!("in the tradeoff view all three cannot be had together, so \"{label}\" must name two sets. Where they can, use the overlap view"),
+            );
+        }
+        if regions.contains(&region) {
+            return invalid(
+                "sets",
+                named,
+                format!("\"{label}\" is the second intersection of these sets. Put both texts in one label"),
+            );
+        }
+        regions.push(region);
+    }
+    Ok(())
 }
 
 fn validate_timeline(raw: raw::RawTimelineDiagram) -> Result<Diagram, DeclartError> {
@@ -630,21 +918,37 @@ fn validate_timeline(raw: raw::RawTimelineDiagram) -> Result<Diagram, DeclartErr
             got: raw.events.len(),
         });
     }
-    let mut events = raw
+    let (_, view) = checked_view("timeline", raw.view.as_deref())?;
+    let view = match view {
+        Some("ordinal") => TimelineView::Ordinal,
+        _ => TimelineView::Calendar,
+    };
+    let events = raw
         .events
         .into_iter()
-        .map(validate_timeline_event)
+        .map(timeline_event)
         .collect::<Result<Vec<_>, _>>()?;
-    events.sort_by_key(|(start_day, _)| *start_day);
+    // Where each event begins: a day, or a place in the declared order.
+    let starts = match view {
+        TimelineView::Calendar => events
+            .iter()
+            .map(|e| calendar_start(&e.when))
+            .collect::<Result<Vec<_>, _>>()?,
+        TimelineView::Ordinal => ordinal_starts(&events)?,
+    };
+    let mut events: Vec<(i64, TimelineEvent)> = starts.into_iter().zip(events).collect();
+    events.sort_by_key(|(start, _)| *start);
     let events = events.into_iter().map(|(_, event)| event).collect();
     Ok(Diagram::Timeline(TimelineDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
+        view,
         events,
     }))
 }
 
-/// Validates one event and returns it with its start day (the sort key).
-fn validate_timeline_event(e: raw::RawTimelineEvent) -> Result<(i64, TimelineEvent), DeclartError> {
+/// One event with its shape checked: a `date`, or a `start` and an `end`.
+fn timeline_event(e: raw::RawTimelineEvent) -> Result<TimelineEvent, DeclartError> {
     const SHAPE_HINT: &str =
         "Each event needs either `date` (a milestone) or both `start` and `end` (a period)";
     let raw::RawTimelineEvent {
@@ -667,14 +971,24 @@ fn validate_timeline_event(e: raw::RawTimelineEvent) -> Result<(i64, TimelineEve
         (None, None, None) => return Err(shape_error("no date given")),
         (None, _, _) => return Err(shape_error("`start` and `end` must be given together")),
     };
+    Ok(TimelineEvent {
+        when,
+        label,
+        emphasis: parse_emphasis(emphasis.as_deref())?,
+        status: parse_status(status.as_deref())?,
+    })
+}
+
+/// The day an event of the `calendar` view begins, its dates checked.
+fn calendar_start(when: &TimelineWhen) -> Result<i64, DeclartError> {
     let parse_date = |field: &str, value: &str| {
         PartialDate::parse(value).ok_or_else(|| DeclartError::InvalidValue {
             field: field.to_string(),
             value: value.to_string(),
-            hint: "Date must be a valid YYYY, YYYY-MM, or YYYY-MM-DD".to_string(),
+            hint: "Date must be a valid YYYY, YYYY-MM, or YYYY-MM-DD. For a sequence without calendar dates use `view = \"ordinal\"`".to_string(),
         })
     };
-    let start_day = match &when {
+    Ok(match when {
         TimelineWhen::Point(date) => parse_date("date", date)?.start_day(),
         TimelineWhen::Span { start, end } => {
             let s = parse_date("start", start)?;
@@ -687,18 +1001,66 @@ fn validate_timeline_event(e: raw::RawTimelineEvent) -> Result<(i64, TimelineEve
             }
             s.start_day()
         }
+    })
+}
+
+/// The place in the order each event of the `ordinal` view begins at. The order is the one the
+/// `date`s are declared in; a period may be declared anywhere.
+fn ordinal_starts(events: &[TimelineEvent]) -> Result<Vec<i64>, DeclartError> {
+    let invalid = |field: &str, value: &str, hint: String| DeclartError::InvalidValue {
+        field: field.to_string(),
+        value: value.to_string(),
+        hint,
     };
-    let emphasis = parse_emphasis(emphasis.as_deref())?;
-    let status = parse_status(status.as_deref())?;
-    Ok((
-        start_day,
-        TimelineEvent {
-            when,
-            label,
-            emphasis,
-            status,
-        },
-    ))
+    let mut names: Vec<&str> = Vec::new();
+    for event in events {
+        if let TimelineWhen::Point(name) = &event.when {
+            if names.contains(&name.as_str()) {
+                return Err(invalid(
+                    "date",
+                    name,
+                    "In the `ordinal` view a `date` is the name a period refers to, so each one is used once".to_string(),
+                ));
+            }
+            names.push(name);
+        }
+    }
+    if names.len() < ORDINAL_MIN_DATES {
+        return Err(invalid(
+            "events",
+            &format!("{} with a `date`", names.len()),
+            format!("The `ordinal` view orders the events that have a `date`; give at least {ORDINAL_MIN_DATES}"),
+        ));
+    }
+    let place = |field: &str, name: &str| {
+        names.iter().position(|n| *n == name).ok_or_else(|| {
+            invalid(
+                field,
+                name,
+                format!(
+                    "Not the `date` of any event here. The dates are: {}",
+                    names.join(", ")
+                ),
+            )
+        })
+    };
+    events
+        .iter()
+        .map(|event| match &event.when {
+            TimelineWhen::Point(name) => Ok(place("date", name)? as i64),
+            TimelineWhen::Span { start, end } => {
+                let from = place("start", start)?;
+                if place("end", end)? < from {
+                    return Err(invalid(
+                        "end",
+                        end,
+                        format!("`end` must not be before `start` ({start})"),
+                    ));
+                }
+                Ok(from as i64)
+            }
+        })
+        .collect()
 }
 
 fn validate_hub_spoke(raw: raw::RawHubSpokeDiagram) -> Result<Diagram, DeclartError> {
@@ -713,9 +1075,332 @@ fn validate_hub_spoke(raw: raw::RawHubSpokeDiagram) -> Result<Diagram, DeclartEr
     let spokes = parse_items(raw.spokes)?;
     Ok(Diagram::HubSpoke(HubSpokeDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         center: raw.center,
         spokes,
     }))
+}
+
+fn validate_fields(raw: raw::RawFieldsDiagram) -> Result<Diagram, DeclartError> {
+    debug_assert_eq!(raw.kind, "fields");
+    let invalid = |field: &str, value: String, hint: String| DeclartError::InvalidValue {
+        field: field.to_string(),
+        value,
+        hint,
+    };
+    let count = raw.fields.len();
+    if count < FIELDS_MIN_FIELDS {
+        return Err(DeclartError::TooFewItems {
+            kind: "fields",
+            min: FIELDS_MIN_FIELDS,
+            got: count,
+        });
+    }
+    if count > FIELDS_MAX_FIELDS {
+        return Err(invalid(
+            "fields",
+            format!("{count} fields"),
+            format!("a diagram takes at most {FIELDS_MAX_FIELDS} fields. Draw a part of them as a diagram of its own"),
+        ));
+    }
+    let positive = |field: &str, n: i64, what: &str| match u64::try_from(n) {
+        Ok(n) if n > 0 => Ok(n),
+        _ => Err(invalid(
+            field,
+            n.to_string(),
+            format!("{what} must be 1 or more"),
+        )),
+    };
+    let word = raw
+        .word
+        .map(|n| positive("word", n, "the length of a row"))
+        .transpose()?;
+    let fields = raw
+        .fields
+        .into_iter()
+        .map(|f| {
+            let length = f
+                .length
+                .map(|n| positive("length", n, &format!("the length of \"{}\"", f.label)))
+                .transpose()?;
+            Ok(FieldsPart {
+                length,
+                emphasis: parse_emphasis(f.emphasis.as_deref())?,
+                label: f.label,
+            })
+        })
+        .collect::<Result<Vec<_>, DeclartError>>()?;
+
+    let with_length = fields.iter().any(|f| f.length.is_some());
+    if with_length {
+        if let Some(f) = fields[..count - 1].iter().find(|f| f.length.is_none()) {
+            return Err(invalid(
+                "length",
+                "(none)".to_string(),
+                format!("\"{}\" has no length and other fields do. Only the last field may have an open length", f.label),
+            ));
+        }
+    }
+    if let Some(word) = word {
+        if !with_length {
+            return Err(invalid(
+                "word",
+                word.to_string(),
+                "`word` is the length of a row, so the fields need a `length`".to_string(),
+            ));
+        }
+        if let Err(problem) = field_rows(&fields, word) {
+            // A row of half the length, or a third …, that everything fits.
+            let shorter = (2..=8)
+                .filter(|d| word % d == 0)
+                .map(|d| word / d)
+                .find(|w| field_rows(&fields, *w).is_ok());
+            let hint = match shorter {
+                Some(shorter) => format!("{problem}. The fields fit `word = {shorter}`, or leave `word` out for a single row"),
+                None => format!("{problem}. Correct the lengths, or leave `word` out for a single row"),
+            };
+            return Err(invalid("word", word.to_string(), hint));
+        }
+    }
+    Ok(Diagram::Fields(FieldsDiagram {
+        title: raw.title,
+        lang: parse_lang(raw.lang)?,
+        word,
+        fields,
+    }))
+}
+
+/// Checks that the fields fill rows of `word`: each ends inside its row or fills whole rows, and no
+/// row is left short. The error says which row is off and by how much.
+fn field_rows(fields: &[FieldsPart], word: u64) -> Result<(), String> {
+    // The row being filled, counted from 0, and how much of it is taken.
+    let (mut row, mut used) = (0_u64, 0_u64);
+    let short = |row: u64, used: u64| {
+        Err(format!(
+            "row {} holds {used} of {word}, {} short",
+            row + 1,
+            word - used
+        ))
+    };
+    for f in fields {
+        match f.length {
+            // An open length takes a row of its own.
+            None if used > 0 => return short(row, used),
+            None => row += 1,
+            Some(length) if used == 0 && length >= word => {
+                if length % word != 0 {
+                    return Err(format!(
+                        "\"{}\" starts row {} and is {length} long, which leaves {} in its last row of {word}",
+                        f.label,
+                        row + 1,
+                        length % word
+                    ));
+                }
+                row = row.saturating_add(length / word);
+            }
+            Some(length) if length > word - used => {
+                return Err(format!(
+                    "\"{}\" runs over the end of row {} by {}",
+                    f.label,
+                    row + 1,
+                    length - (word - used)
+                ));
+            }
+            Some(length) => {
+                used += length;
+                if used == word {
+                    (row, used) = (row + 1, 0);
+                }
+            }
+        }
+        if row > FIELDS_MAX_ROWS || (row == FIELDS_MAX_ROWS && used > 0) {
+            return Err(format!("that makes more than {FIELDS_MAX_ROWS} rows"));
+        }
+    }
+    if used > 0 {
+        return short(row, used);
+    }
+    Ok(())
+}
+
+fn validate_stack(raw: raw::RawStackDiagram) -> Result<Diagram, DeclartError> {
+    debug_assert_eq!(raw.kind, "stack");
+    let invalid = |field: &str, value: String, hint: String| DeclartError::InvalidValue {
+        field: field.to_string(),
+        value,
+        hint,
+    };
+    let n = raw.stacks.len();
+    if !(STACK_MIN_STACKS..=STACK_MAX_STACKS).contains(&n) {
+        return Err(invalid(
+            "stacks",
+            format!("{n} stacks"),
+            format!("A `stack` diagram compares {STACK_MIN_STACKS} or {STACK_MAX_STACKS} stacks. For a single one use `kind = \"tier\"`"),
+        ));
+    }
+    let names: Vec<String> = raw.stacks.into_iter().map(|s| s.label).collect();
+    if let Some(name) = repeated(&names) {
+        return Err(invalid(
+            "stacks",
+            name.clone(),
+            "Stack labels must be unique: a layer names its stack by label".to_string(),
+        ));
+    }
+
+    let mut by_stack: Vec<Vec<raw::RawStackLayer>> = names.iter().map(|_| Vec::new()).collect();
+    for layer in raw.layers {
+        let Some(i) = names.iter().position(|s| *s == layer.stack) else {
+            return Err(invalid(
+                "stack",
+                layer.stack,
+                format!("Not a declared stack. The stacks are: {}", names.join(", ")),
+            ));
+        };
+        by_stack[i].push(layer);
+    }
+    for (name, layers) in names.iter().zip(&by_stack) {
+        if layers.is_empty() || layers.len() > STACK_MAX_LAYERS {
+            return Err(invalid(
+                "layers",
+                format!("{} in stack `{name}`", layers.len()),
+                format!("Every stack has 1 to {STACK_MAX_LAYERS} layers"),
+            ));
+        }
+    }
+
+    let first: Vec<String> = by_stack[0].iter().map(|l| l.label.clone()).collect();
+    if let Some(label) = repeated(&first) {
+        return Err(invalid(
+            "layers",
+            label.clone(),
+            "The layers of the first stack have unique labels: `covers` names them".to_string(),
+        ));
+    }
+    let stacks = names
+        .into_iter()
+        .zip(by_stack)
+        .enumerate()
+        .map(|(i, (label, layers))| {
+            Ok(Stack {
+                layers: stack_layers(&label, layers, &first, i == 0)?,
+                label,
+            })
+        })
+        .collect::<Result<Vec<_>, DeclartError>>()?;
+    Ok(Diagram::Stack(StackDiagram {
+        title: raw.title,
+        lang: parse_lang(raw.lang)?,
+        stacks,
+    }))
+}
+
+/// The first of `names` that also stands earlier in the list.
+fn repeated(names: &[String]) -> Option<&String> {
+    (names.iter().enumerate())
+        .find(|(i, name)| names[..*i].contains(name))
+        .map(|(_, name)| name)
+}
+
+/// The layers of one stack, their `covers` resolved to positions in the `first` stack.
+fn stack_layers(
+    stack: &str,
+    layers: Vec<raw::RawStackLayer>,
+    first: &[String],
+    is_first: bool,
+) -> Result<Vec<StackLayer>, DeclartError> {
+    let error = |layer: &str, value: String, hint: String| DeclartError::InvalidValue {
+        field: format!("covers of layer `{layer}`"),
+        value,
+        hint,
+    };
+    let any = layers.iter().any(|l| l.covers.is_some());
+    let mut free_from = 0;
+    layers
+        .into_iter()
+        .map(|layer| {
+            let emphasis = parse_emphasis(layer.emphasis.as_deref())?;
+            let covers = match layer.covers {
+                None if any && !is_first => {
+                    return Err(error(
+                        &layer.label,
+                        "none".to_string(),
+                        format!("When one layer of a stack has `covers`, all of them do; only some in `{stack}` have it"),
+                    ))
+                }
+                None => None,
+                Some(_) if is_first => {
+                    return Err(error(
+                        &layer.label,
+                        "a list".to_string(),
+                        "`covers` names layers of the first stack, so the first stack itself has none".to_string(),
+                    ))
+                }
+                Some(names) => {
+                    let mut at = names
+                        .iter()
+                        .map(|name| {
+                            first.iter().position(|l| l == name).ok_or_else(|| {
+                                error(
+                                    &layer.label,
+                                    name.clone(),
+                                    format!("Not a layer of the first stack. Its layers are: {}", first.join(", ")),
+                                )
+                            })
+                        })
+                        .collect::<Result<Vec<_>, _>>()?;
+                    at.sort_unstable();
+                    let Some(start) = at
+                        .first()
+                        .copied()
+                        .filter(|_| at.windows(2).all(|w| w[1] == w[0] + 1))
+                    else {
+                        return Err(error(
+                            &layer.label,
+                            names.join(", "),
+                            "`covers` lists one or more layers that follow one another in the first stack, each once".to_string(),
+                        ));
+                    };
+                    if start < free_from {
+                        return Err(error(
+                            &layer.label,
+                            names.join(", "),
+                            format!("The layers of `{stack}` are listed from top to bottom, so what each one covers lies below what the one before it covers"),
+                        ));
+                    }
+                    free_from = start + at.len();
+                    Some(start..free_from)
+                }
+            };
+            Ok(StackLayer {
+                label: layer.label,
+                emphasis,
+                covers,
+            })
+        })
+        .collect()
+}
+
+/// The error for a comparison that does not read: how to change it when its rows name their cells by
+/// column (the shape before `cells`), the parser's own message otherwise.
+fn keyed_cells<E: Into<DeclartError>>(old: Option<raw::KeyedComparison>, error: E) -> DeclartError {
+    let found = old.and_then(|d| {
+        let labels: Vec<String> = d.columns.into_iter().map(|c| c.label).collect();
+        let key = d.rows.iter().flat_map(|r| r.keys()).find(|k| {
+            labels.contains(k) && !matches!(k.as_str(), "label" | "emphasis" | "cells")
+        })?;
+        Some((key.clone(), labels))
+    });
+    match found {
+        Some((key, labels)) => DeclartError::InvalidValue {
+            field: "rows".to_string(),
+            value: key,
+            hint: format!(
+                "A row lists its cells in the order of the columns, not by column name — write `cells = [...]` with one text for each of: {} (\"\" for an empty cell)",
+                labels.join(", ")
+            ),
+        },
+        None => error.into(),
+    }
 }
 
 fn validate_comparison(raw: raw::RawComparisonDiagram) -> Result<Diagram, DeclartError> {
@@ -753,57 +1438,47 @@ fn validate_comparison(raw: raw::RawComparisonDiagram) -> Result<Diagram, Declar
         });
     }
 
-    for col in &raw.columns {
-        if col.label == "label" {
-            return Err(DeclartError::InvalidValue {
-                field: "column label".to_string(),
-                value: "label".to_string(),
-                hint:
-                    "'label' is reserved for the row identifier and cannot be used as a column name"
-                        .to_string(),
-            });
-        }
-    }
-
-    let col_labels: Vec<&str> = raw.columns.iter().map(|c| c.label.as_str()).collect();
-    let col_set: std::collections::HashSet<&str> = col_labels.iter().copied().collect();
-
-    // Validate that no row uses a cell key that isn't a declared column.
-    for row in &raw.rows {
-        for key in row.cells.keys() {
-            if !col_set.contains(key.as_str()) {
+    let columns = raw
+        .columns
+        .into_iter()
+        .map(|c| {
+            Ok(ComparisonColumn {
+                label: c.label,
+                emphasis: parse_emphasis(c.emphasis.as_deref())?,
+            })
+        })
+        .collect::<Result<Vec<_>, DeclartError>>()?;
+    let rows = raw
+        .rows
+        .into_iter()
+        .map(|r| {
+            // A missing cell is not read as an empty one: the cells after it would all be one
+            // column off, and the table would still look right.
+            if r.cells.len() != columns.len() {
+                let labels: Vec<&str> = columns.iter().map(|c| c.label.as_str()).collect();
                 return Err(DeclartError::InvalidValue {
-                    field: "row cell key".to_string(),
-                    value: key.clone(),
-                    hint: format!("'{}' is not a declared column label", key),
+                    field: format!("cells of row `{}`", r.label),
+                    value: format!("{} cells", r.cells.len()),
+                    hint: format!(
+                        "Write one cell for each of the {} columns, in this order: {} (\"\" for an empty cell)",
+                        columns.len(),
+                        labels.join(", ")
+                    ),
                 });
             }
-        }
-    }
-
-    let rows: Vec<String> = raw.rows.iter().map(|r| r.label.clone()).collect();
-    let columns: Vec<String> = raw.columns.into_iter().map(|c| c.label).collect();
-
-    // Build cells from inline row data, in declared column order — the rendered output
-    // must not depend on map iteration order.
-    let mut cells = Vec::new();
-    for row in &raw.rows {
-        for column in &columns {
-            if let Some(value) = row.cells.get(column) {
-                cells.push(ComparisonCell {
-                    row: row.label.clone(),
-                    column: column.clone(),
-                    value: value.clone(),
-                });
-            }
-        }
-    }
+            Ok(ComparisonRow {
+                label: r.label,
+                emphasis: parse_emphasis(r.emphasis.as_deref())?,
+                cells: r.cells,
+            })
+        })
+        .collect::<Result<Vec<_>, DeclartError>>()?;
 
     Ok(Diagram::Comparison(ComparisonDiagram {
         title: raw.title,
-        rows,
+        lang: parse_lang(raw.lang)?,
         columns,
-        cells,
+        rows,
     }))
 }
 
@@ -929,6 +1604,7 @@ fn validate_state(raw: raw::RawStateDiagram) -> Result<Diagram, DeclartError> {
 
     Ok(Diagram::State(StateDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         states,
         transitions,
     }))
@@ -1122,6 +1798,7 @@ fn validate_system(raw: raw::RawSystemDiagram) -> Result<Diagram, DeclartError> 
 
     Ok(Diagram::System(SystemDiagram {
         title: raw.title,
+        lang: parse_lang(raw.lang)?,
         groups: raw
             .groups
             .into_iter()
@@ -1153,6 +1830,48 @@ mod tests {
         };
         assert_eq!(d.view, FlowView::Process);
         assert_eq!(d.items.len(), 2);
+    }
+
+    #[test]
+    fn parse_hierarchy_rejects_a_ring_of_parents() {
+        let input = "kind = \"hierarchy\"
+[[nodes]]
+label = \"R\"
+[[nodes]]
+label = \"A\"
+parent = \"B\"
+[[nodes]]
+label = \"B\"
+parent = \"A\"
+";
+        for view in ["org_chart", "mind_map"] {
+            let input = format!("view = \"{view}\"\n{input}");
+            let error = parse(&input).unwrap_err().to_string();
+            assert!(error.contains("does not hang from a root"), "{error}");
+        }
+    }
+
+    #[test]
+    fn parse_fishbone_rejects_a_third_level() {
+        let input = "kind = \"hierarchy\"
+view = \"fishbone\"
+[[nodes]]
+label = \"A\"
+[[nodes]]
+label = \"B\"
+[[nodes]]
+label = \"C\"
+parent = \"A\"
+";
+        assert!(parse(input).is_ok());
+        let deeper = format!(
+            "{input}[[nodes]]
+label = \"D\"
+parent = \"C\"
+"
+        );
+        let error = parse(&deeper).unwrap_err().to_string();
+        assert!(error.contains("two levels"), "{error}");
     }
 
     #[test]
@@ -1566,6 +2285,110 @@ label = "Node B"
             parse(input).is_ok(),
             "existing label-based parent reference must still work"
         );
+    }
+
+    fn fields(word: Option<i64>, lengths: &[Option<i64>]) -> Result<Diagram, DeclartError> {
+        let fields: Vec<_> = lengths
+            .iter()
+            .enumerate()
+            .map(|(i, n)| serde_json::json!({ "label": format!("f{i}"), "length": n }))
+            .collect();
+        parse_json(
+            &serde_json::json!({ "kind": "fields", "word": word, "fields": fields }).to_string(),
+        )
+    }
+
+    #[test]
+    fn parse_fields_accepts_the_layouts_the_spec_describes() {
+        let all = |lengths: &[i64]| lengths.iter().map(|n| Some(*n)).collect::<Vec<_>>();
+        fields(None, &[None; 7]).unwrap();
+        fields(None, &all(&[1, 11, 52])).unwrap();
+        fields(Some(32), &all(&[4, 8, 20, 16, 8, 8, 128, 128])).unwrap();
+        fields(Some(16), &all(&[48, 48, 16])).unwrap();
+        let mut tcp = all(&[16, 16, 32, 32, 4, 6, 6, 16, 16, 16]);
+        tcp.push(None);
+        fields(Some(32), &tcp).unwrap();
+        fields(Some(i64::MAX), &all(&[i64::MAX, i64::MAX])).unwrap();
+    }
+
+    #[test]
+    fn parse_fields_says_which_row_is_off_and_by_how_much() {
+        for (word, lengths, expected) in [
+            (32, vec![Some(16), Some(8)], "row 1 holds 24 of 32, 8 short"),
+            (
+                32,
+                vec![Some(32), Some(20), Some(16)],
+                "\"f2\" runs over the end of row 2 by 4",
+            ),
+            (32, vec![Some(48), Some(16)], "`word = 16`"),
+            (32, vec![Some(16), None], "row 1 holds 16 of 32, 16 short"),
+            (8, vec![Some(8), Some(128)], "more than 16 rows"),
+            (1, vec![Some(i64::MAX), Some(i64::MAX)], "more than 16 rows"),
+        ] {
+            let message = fields(Some(word), &lengths).unwrap_err().to_string();
+            assert!(message.contains(expected), "{lengths:?}: {message}");
+        }
+    }
+
+    fn decision(nodes: &[(&str, Option<&str>, Option<&str>)]) -> Result<Diagram, DeclartError> {
+        let nodes: Vec<_> = nodes
+            .iter()
+            .map(|(label, parent, answer)| {
+                serde_json::json!({ "label": label, "parent": parent, "answer": answer })
+            })
+            .collect();
+        parse_json(
+            &serde_json::json!({ "kind": "hierarchy", "view": "decision", "nodes": nodes })
+                .to_string(),
+        )
+    }
+
+    #[test]
+    fn parse_decision_points_at_a_node_by_the_answers_that_lead_to_it() {
+        let message = decision(&[
+            ("A?", None, None),
+            ("B?", Some("A?"), Some("yes")),
+            ("End", Some("A?"), Some("no")),
+            ("C?", Some("B?"), Some("no")),
+            ("End", Some("B?"), Some("yes")),
+            ("End", Some("C?"), Some("yes")),
+        ])
+        .unwrap_err()
+        .to_string();
+        assert!(message.contains("yes › no"), "{message}");
+        assert!(message.contains("two or more"), "{message}");
+    }
+
+    #[test]
+    fn parse_decision_asks_for_an_id_when_a_parent_label_repeats() {
+        let message = decision(&[
+            ("A?", None, None),
+            ("B?", Some("A?"), Some("yes")),
+            ("B?", Some("A?"), Some("no")),
+            ("End", Some("B?"), Some("yes")),
+        ])
+        .unwrap_err()
+        .to_string();
+        assert!(message.contains("`id`"), "{message}");
+    }
+
+    #[test]
+    fn parse_decision_takes_at_most_twenty_nodes() {
+        let answers: Vec<String> = (0..20).map(|i| format!("a{i}")).collect();
+        let mut nodes = vec![("A?", None, None)];
+        nodes.extend(
+            answers
+                .iter()
+                .map(|a| ("End", Some("A?"), Some(a.as_str()))),
+        );
+        assert!(decision(&nodes[..20]).is_ok());
+        assert!(decision(&nodes).unwrap_err().to_string().contains("20"));
+    }
+
+    #[test]
+    fn parse_answer_outside_the_decision_view_is_an_error() {
+        let message = parse("kind = \"hierarchy\"\n[[nodes]]\nlabel = \"CEO\"\n[[nodes]]\nlabel = \"CTO\"\nparent = \"CEO\"\nanswer = \"yes\"").unwrap_err().to_string();
+        assert!(message.contains("decision"), "{message}");
     }
 
     #[test]
@@ -2200,113 +3023,80 @@ label = "Performance"
 
 [[columns]]
 label = "Ecosystem"
+emphasis = "primary"
 
 [[rows]]
 label = "React"
-Performance = "★★★★"
-Ecosystem = "★★★★★"
+cells = ["★★★★", "★★★★★"]
 
 [[rows]]
 label = "Vue"
-Ecosystem = "★★★"
+cells = ["", "★★★"]
 "#;
 
-    #[test]
-    fn parse_valid_comparison() {
-        let diagram = parse(VALID_COMPARISON).unwrap();
-        let Diagram::Comparison(d) = diagram else {
-            panic!("expected Comparison")
-        };
-        assert_eq!(d.rows.len(), 2);
-        assert_eq!(d.columns.len(), 2);
-        assert_eq!(d.cells.len(), 3); // React has 2 cells, Vue has 1
+    fn comparison(input: &str) -> crate::model::ComparisonDiagram {
+        match parse_auto(input).unwrap() {
+            Diagram::Comparison(d) => d,
+            _ => panic!("expected Comparison"),
+        }
     }
 
     #[test]
-    fn comparison_cells_follow_declared_column_order() {
-        // Map iteration order once leaked into the rendered output; cells must come out
-        // in row order, then declared column order, on every parse.
-        for _ in 0..16 {
-            let Diagram::Comparison(d) = parse(VALID_COMPARISON).unwrap() else {
-                panic!()
-            };
-            let order: Vec<(&str, &str)> = d
-                .cells
-                .iter()
-                .map(|c| (c.row.as_str(), c.column.as_str()))
-                .collect();
-            assert_eq!(
-                order,
-                vec![
-                    ("React", "Performance"),
-                    ("React", "Ecosystem"),
-                    ("Vue", "Ecosystem")
-                ]
+    fn comparison_rows_hold_their_cells_in_column_order() {
+        let d = comparison(VALID_COMPARISON);
+        assert_eq!(d.columns[1].emphasis, Some(crate::model::Emphasis::Primary));
+        assert_eq!(d.rows[0].cells, ["★★★★", "★★★★★"]);
+        assert_eq!(d.rows[1].cells, ["", "★★★"]);
+        let d = comparison(
+            r#"{"kind":"comparison","columns":[{"label":"label"}],"rows":[{"label":"React","cells":["Fast"]}]}"#,
+        );
+        assert_eq!(d.rows[0].cells, ["Fast"]);
+    }
+
+    #[test]
+    fn comparison_rejects_a_row_with_too_few_or_too_many_cells() {
+        for cells in [r#"["a"]"#, r#"["a", "b", "c"]"#] {
+            let input = VALID_COMPARISON.replace(r#"["", "★★★"]"#, cells);
+            let e = parse(&input).unwrap_err().to_string();
+            assert!(
+                e.contains("`Vue`") && e.contains("Performance, Ecosystem"),
+                "{e}"
             );
         }
     }
 
     #[test]
-    fn parse_comparison_rejects_unknown_column_key() {
-        let input = r#"
-kind = "comparison"
-[[columns]]
-label = "X"
-[[rows]]
-label = "A"
-Y = "val"
-"#;
-        assert!(parse(input).is_err());
-    }
-
-    #[test]
-    fn parse_comparison_rejects_empty_rows() {
-        let input = r#"
-kind = "comparison"
-[[columns]]
-label = "X"
-"#;
-        assert!(parse(input).is_err());
-    }
-
-    #[test]
-    fn parse_comparison_rejects_too_many_columns() {
-        let mut input = "kind = \"comparison\"\n[[rows]]\nlabel = \"A\"\n".to_string();
-        for i in 0..9 {
-            input.push_str(&format!("[[columns]]\nlabel = \"Col{}\"\n", i));
+    fn comparison_rows_that_name_their_cells_are_told_how_to_change() {
+        let toml = "kind = \"comparison\"\n[[columns]]\nlabel = \"Cost\"\n[[columns]]\nlabel = \"Lead time\"\n[[rows]]\nlabel = \"A\"\n\"Lead time\" = \"3 weeks\"\n";
+        let json = r#"{"kind":"comparison","columns":[{"label":"Cost"},{"label":"Lead time"}],"rows":[{"label":"A","Lead time":"3 weeks"}]}"#;
+        for input in [toml, json] {
+            let e = parse_auto(input).unwrap_err().to_string();
+            assert!(
+                e.contains("cells = [...]") && e.contains("Cost, Lead time"),
+                "{e}"
+            );
         }
-        assert!(parse(&input).is_err());
+        // A key that is no column is an ordinary unknown field.
+        let e = parse(&toml.replace("\"Lead time\" = ", "nope = "))
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("unknown field `nope`"), "{e}");
     }
 
     #[test]
-    fn parse_comparison_empty_cells_allowed() {
-        let input = r#"
-kind = "comparison"
-[[columns]]
-label = "Speed"
-[[rows]]
-label = "A"
-"#;
-        let diagram = parse(input).unwrap();
-        let Diagram::Comparison(d) = diagram else {
-            panic!()
+    fn comparison_rejects_no_rows_and_too_many_columns() {
+        assert!(parse("kind = \"comparison\"\n[[columns]]\nlabel = \"X\"\n").is_err());
+        let table = |n: usize| {
+            let columns: String = (0..n)
+                .map(|i| format!("[[columns]]\nlabel = \"C{i}\"\n"))
+                .collect();
+            format!(
+                "kind = \"comparison\"\n{columns}[[rows]]\nlabel = \"A\"\ncells = {:?}\n",
+                vec!["x"; n]
+            )
         };
-        assert_eq!(d.cells.len(), 0);
-    }
-
-    #[test]
-    fn parse_json_valid_comparison() {
-        let input = r#"{
-  "kind": "comparison",
-  "columns": [{"label": "Speed"}],
-  "rows": [{"label": "React", "Speed": "Fast"}, {"label": "Vue"}]
-}"#;
-        let diagram = parse_json(input).unwrap();
-        let Diagram::Comparison(d) = diagram else {
-            panic!()
-        };
-        assert_eq!(d.cells.len(), 1);
-        assert_eq!(d.cells[0].value, "Fast");
+        assert!(parse(&table(super::COMPARISON_MAX_COLUMNS)).is_ok());
+        assert!(parse(&table(super::COMPARISON_MAX_COLUMNS + 1)).is_err());
     }
 
     #[test]

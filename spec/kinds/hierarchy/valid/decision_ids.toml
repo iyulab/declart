@@ -1,0 +1,43 @@
+kind = "hierarchy"
+view = "decision"
+title = "장애 등급 판정"
+
+[[nodes]]
+label = "서비스가 멈췄는가?"
+
+[[nodes]]
+id = "all"
+label = "모든 고객에게 영향이 있는가?"
+parent = "서비스가 멈췄는가?"
+answer = "멈췄다"
+
+[[nodes]]
+label = "다음 배포에서 고친다"
+parent = "서비스가 멈췄는가?"
+answer = "아니다"
+
+[[nodes]]
+id = "slow"
+label = "모든 고객에게 영향이 있는가?"
+parent = "서비스가 멈췄는가?"
+answer = "느려졌다"
+
+[[nodes]]
+label = "1등급"
+parent = "all"
+answer = "예"
+
+[[nodes]]
+label = "2등급"
+parent = "all"
+answer = "아니오"
+
+[[nodes]]
+label = "2등급"
+parent = "slow"
+answer = "예"
+
+[[nodes]]
+label = "3등급"
+parent = "slow"
+answer = "아니오"

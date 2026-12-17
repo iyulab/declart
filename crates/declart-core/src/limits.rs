@@ -217,7 +217,8 @@ fn actors(view: &str, labels: &[String]) -> String {
 }
 
 /// A hierarchy with `roots` (no parent) and `children` (under the first root). `org_chart` and
-/// `mind_map` take exactly one root; `fishbone` takes two or more (its cause categories).
+/// `mind_map` take exactly one root, as does `decision`, whose children carry answers; `fishbone`
+/// takes two or more (its cause categories).
 fn hierarchy(view: &str, roots: &[String], children: &[String], effect: Option<&str>) -> String {
     let mut s = header("hierarchy", view);
     if let Some(effect) = effect {
@@ -230,6 +231,9 @@ fn hierarchy(view: &str, roots: &[String], children: &[String], effect: Option<&
         s.push_str(&format!(
             "[[nodes]]\nid = \"c{i}\"\nlabel = \"{label}\"\nparent = \"r0\"\n"
         ));
+        if view == "decision" {
+            s.push_str(&format!("answer = \"{}\"\n", filler(30 + i)));
+        }
     }
     s
 }
@@ -293,10 +297,15 @@ fn sets(view: &str, labels: &[String]) -> String {
 fn intersection(view: &str, labels: &[String]) -> String {
     let mut s = header("venn", view);
     s.push_str("[[sets]]\nlabel = \"One\"\n[[sets]]\nlabel = \"Two\"\n");
-    s.push_str(&format!(
-        "[[intersections]]\nsets = [\"One\", \"Two\"]\nlabel = \"{}\"\n",
-        labels[0]
-    ));
+    if view == "tradeoff" {
+        s.push_str("[[sets]]\nlabel = \"Three\"\n");
+    }
+    let pairs = [("One", "Two"), ("One", "Three"), ("Two", "Three")];
+    for (label, (a, b)) in labels.iter().zip(pairs) {
+        s.push_str(&format!(
+            "[[intersections]]\nsets = [\"{a}\", \"{b}\"]\nlabel = \"{label}\"\n"
+        ));
+    }
     s
 }
 
@@ -306,13 +315,33 @@ fn comparison(view: &str, columns: &[String], rows: &[String], cells: &[String])
         s.push_str(&format!("[[columns]]\nlabel = \"{column}\"\n"));
     }
     for (r, row) in rows.iter().enumerate() {
-        s.push_str(&format!("[[rows]]\nlabel = \"{row}\"\n"));
-        for (c, column) in columns.iter().enumerate() {
-            s.push_str(&format!(
-                "\"{column}\" = \"{}\"\n",
-                cells[r * columns.len() + c]
-            ));
-        }
+        let cells = &cells[r * columns.len()..][..columns.len()];
+        s.push_str(&format!("[[rows]]\nlabel = \"{row}\"\ncells = {cells:?}\n"));
+    }
+    s
+}
+
+/// Rows of two fields, each half a row.
+fn fields(view: &str, labels: &[String]) -> String {
+    let mut s = header("fields", view);
+    s.push_str("word = 32\n");
+    for label in labels {
+        s.push_str(&format!("[[fields]]\nlabel = \"{label}\"\nlength = 16\n"));
+    }
+    s
+}
+
+/// Two stacks, the layers shared out between them.
+fn stack(view: &str, stacks: &[String], layers: &[String]) -> String {
+    let mut s = header("stack", view);
+    for label in stacks {
+        s.push_str(&format!("[[stacks]]\nlabel = \"{label}\"\n"));
+    }
+    for (i, label) in layers.iter().enumerate() {
+        let stack = &stacks[i * stacks.len() / layers.len()];
+        s.push_str(&format!(
+            "[[layers]]\nstack = \"{stack}\"\nlabel = \"{label}\"\n"
+        ));
     }
     s
 }
@@ -416,13 +445,43 @@ fn slots(kind: &str, view: &str) -> Vec<Slot> {
                     hierarchy(v, &default_roots(v), &[filler(10), filler(11)], Some(&l[0]))
                 }));
             }
+            if view == "decision" {
+                slots.push(slot("nodes[].answer", 2, "a root, 2 children", |v, l| {
+                    let mut s = header("hierarchy", v);
+                    s.push_str(&format!("[[nodes]]\nlabel = \"{}\"\n", filler(20)));
+                    for (i, answer) in l.iter().enumerate() {
+                        s.push_str(&format!(
+                            "[[nodes]]\nlabel = \"{}\"\nparent = \"{}\"\nanswer = \"{answer}\"\n",
+                            filler(10 + i),
+                            filler(20)
+                        ));
+                    }
+                    s
+                }));
+            }
             slots
         }
-        "timeline" => vec![slot("events[].label", 4, "4 milestones", events)],
+        "timeline" => {
+            let mut slots = vec![slot("events[].label", 4, "4 milestones", events)];
+            if view == "ordinal" {
+                slots.push(slot("events[].date", 4, "4 milestones", |v, l| {
+                    let mut s = header("timeline", v);
+                    for date in l {
+                        s.push_str(&format!("[[events]]\ndate = \"{date}\"\nlabel = \"A\"\n"));
+                    }
+                    s
+                }));
+            }
+            slots
+        }
         "matrix" => vec![slot("quadrants[].label", 4, "4 quadrants", quadrants)],
         "hub_spoke" => vec![
             slot("center", 1, "3 spokes", center),
             slot("spokes[].label", 3, "3 spokes", spokes),
+        ],
+        "venn" if view == "tradeoff" => vec![
+            slot("sets[].label", 3, "3 sets", sets),
+            slot("intersections[].label", 3, "3 sets", intersection),
         ],
         "venn" => vec![
             slot("sets[].label", 2, "2 sets", sets),
@@ -435,8 +494,17 @@ fn slots(kind: &str, view: &str) -> Vec<Slot> {
             slot("rows[].label", 2, "2 columns, 2 rows", |v, l| {
                 comparison(v, &[filler(0), filler(1)], l, &vec![filler(2); 4])
             }),
-            slot("rows[].<column>", 4, "2 columns, 2 rows", |v, l| {
+            slot("rows[].cells[]", 4, "2 columns, 2 rows", |v, l| {
                 comparison(v, &[filler(0), filler(1)], &[filler(2), filler(3)], l)
+            }),
+        ],
+        "fields" => vec![slot("fields[].label", 4, "4 fields, 2 to a row", fields)],
+        "stack" => vec![
+            slot("stacks[].label", 2, "2 stacks, 2 layers each", |v, l| {
+                stack(v, l, &[filler(0), filler(1), filler(2), filler(3)])
+            }),
+            slot("layers[].label", 4, "2 stacks, 2 layers each", |v, l| {
+                stack(v, &[filler(5), filler(6)], l)
             }),
         ],
         "state" => vec![

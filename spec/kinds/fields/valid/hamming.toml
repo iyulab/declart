@@ -1,0 +1,26 @@
+kind = "fields"
+title = "(7,4) Hamming code"
+
+[[fields]]
+label = "p1"
+emphasis = "primary"
+
+[[fields]]
+label = "p2"
+emphasis = "primary"
+
+[[fields]]
+label = "d1"
+
+[[fields]]
+label = "p3"
+emphasis = "primary"
+
+[[fields]]
+label = "d2"
+
+[[fields]]
+label = "d3"
+
+[[fields]]
+label = "d4"

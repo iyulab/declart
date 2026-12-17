@@ -1,0 +1,9 @@
+kind = "fields"
+
+[[fields]]
+label = "A"
+length = 0
+
+[[fields]]
+label = "B"
+length = 8

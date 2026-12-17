@@ -1,0 +1,35 @@
+kind = "fields"
+title = "IPv6 header (bits)"
+word = 32
+
+[[fields]]
+label = "Version"
+length = 4
+
+[[fields]]
+label = "Traffic class"
+length = 8
+
+[[fields]]
+label = "Flow label"
+length = 20
+
+[[fields]]
+label = "Payload length"
+length = 16
+
+[[fields]]
+label = "Next header"
+length = 8
+
+[[fields]]
+label = "Hop limit"
+length = 8
+
+[[fields]]
+label = "Source address"
+length = 128
+
+[[fields]]
+label = "Destination address"
+length = 128
