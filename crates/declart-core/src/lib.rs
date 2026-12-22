@@ -4,7 +4,7 @@
 //!
 //! ```toml
 //! [dependencies]
-//! declart-core = "0.26"
+//! declart-core = "0.27"
 //! ```
 //!
 //! ```rust,no_run

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.27.0
+
+Two new kinds (`stack`, `fields`), three new views (`hierarchy` decision, `venn` tradeoff, `timeline` ordinal), and a text equivalent in the diagram's own language (`lang`). A `comparison` row now lists its cells in column order — existing declarations need rewriting.
 
 ### Added
 
