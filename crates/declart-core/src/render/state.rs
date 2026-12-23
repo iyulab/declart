@@ -3,7 +3,7 @@
 //! A node grows to hold its whole label, and arcs whose labels would collide take separate
 //! lanes.
 use super::{font, svg::SvgBuilder};
-use crate::diagnostic::{self, DiagnosticCode};
+
 use crate::model::{StateDiagram, StateRole, TransitionKind};
 use crate::render::theme::Theme;
 
@@ -99,11 +99,8 @@ pub(crate) fn render(d: &StateDiagram, theme: &Theme) -> String {
     // Transitions first (circles render on top of the arc ends).
     for e in &layout.edges {
         let color = if e.exception {
-            theme
-                .layers
-                .base
-                .interpolate(&theme.background, 0.3)
-                .to_hex()
+            // Lighter than a normal transition, never too faint to follow.
+            theme.line_on_surface(theme.layers.base).to_hex()
         } else {
             theme.layers.apex.to_hex()
         };
@@ -460,12 +457,14 @@ fn fit_node(label: &str, theme: &Theme) -> Node {
     let mut r = R_MIN;
     while r <= R_MAX {
         let (lines, s, outcome) = font::fit_probe(label, size, min, r * 1.5, r * 1.2);
-        if outcome != FitOutcome::Truncated {
-            if outcome == FitOutcome::AsIs && longest_word <= r * 1.5 {
-                chosen = Some((r, lines, s, outcome));
-                break;
-            }
-            fallback.get_or_insert((r, lines, s, outcome));
+        if outcome == FitOutcome::AsIs && longest_word <= r * 1.5 {
+            chosen = Some((r, lines, s, outcome));
+            break;
+        }
+        // The smallest circle that does the least to the label.
+        let better = fallback.as_ref().is_none_or(|best| outcome < best.3);
+        if outcome != FitOutcome::Truncated && better {
+            fallback = Some((r, lines, s, outcome));
         }
         r += R_STEP;
     }
@@ -473,11 +472,7 @@ fn fit_node(label: &str, theme: &Theme) -> Node {
         let (lines, s, outcome) = font::fit_probe(label, size, min, R_MAX * 1.5, R_MAX * 1.2);
         (R_MAX, lines, s, outcome)
     });
-    match outcome {
-        FitOutcome::AsIs => {}
-        FitOutcome::Shrunk => diagnostic::record(DiagnosticCode::LabelShrunk, label),
-        FitOutcome::Truncated => diagnostic::record(DiagnosticCode::LabelTruncated, label),
-    }
+    outcome.record(label);
     Node {
         cx: 0.0,
         r,
@@ -570,6 +565,7 @@ fn draw_arrowhead(b: &mut SvgBuilder, tx: f32, ty: f32, sx: f32, sy: f32, color:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::diagnostic::{self, DiagnosticCode};
     use crate::model::{StateDiagram, StateNode, StateRole, StateTransition, TransitionKind};
     use crate::render::DEFAULT_THEME;
 

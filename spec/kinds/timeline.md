@@ -164,16 +164,16 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `events[].label` | 4 milestones | 24 / 36 | 48 / 66 |
-| `title` | 4 milestones | 86 / 110 | — / — |
+| `events[].label` | 4 milestones | 8 / 36 | 16 / 66 |
+| `title` | 4 milestones | 43 / 110 | 81 / — |
 
 ### `ordinal`
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `events[].label` | 4 milestones | 24 / 36 | 48 / 66 |
+| `events[].label` | 4 milestones | 8 / 36 | 16 / 66 |
 | `events[].date` | 4 milestones | 15 / 15 | 29 / 29 |
-| `title` | 4 milestones | 60 / 76 | 56 / — |
+| `title` | 4 milestones | 30 / 76 | 56 / — |
 
 <!-- limits:end -->
 

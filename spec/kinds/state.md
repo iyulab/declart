@@ -101,7 +101,7 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 |------|-------------|----------------------------|---------------------------|
 | `states[].label` | 3 states | 7 / 30 | 14 / 55 |
 | `transitions[].trigger` | 3 states | — / — | — / — |
-| `title` | 3 states | 42 / 54 | 81 / 104 |
+| `title` | 3 states | 21 / 54 | 41 / 104 |
 
 <!-- limits:end -->
 

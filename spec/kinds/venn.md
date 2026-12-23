@@ -100,17 +100,17 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `sets[].label` | 2 sets | 15 / 21 | 28 / 44 |
-| `intersections[].label` | 2 sets | 42 / 51 | 81 / 99 |
+| `sets[].label` | 2 sets | 5 / 21 | 10 / 44 |
+| `intersections[].label` | 2 sets | 14 / 51 | 27 / 99 |
 | `title` | 2 sets | 27 / 70 | 51 / — |
 
 ### `tradeoff`
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `sets[].label` | 3 sets | 30 / 42 | 58 / 81 |
-| `intersections[].label` | 3 sets | 30 / 45 | 59 / 84 |
-| `title` | 3 sets | 50 / 64 | 95 / — |
+| `sets[].label` | 3 sets | 10 / 42 | 20 / 81 |
+| `intersections[].label` | 3 sets | 10 / 45 | 20 / 84 |
+| `title` | 3 sets | 25 / 64 | 48 / — |
 
 <!-- limits:end -->
 

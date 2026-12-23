@@ -119,7 +119,7 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `fields[].label` | 4 fields, 2 to a row | 99 / — | — / — |
+| `fields[].label` | 4 fields, 2 to a row | 33 / — | 64 / — |
 | `title` | 4 fields, 2 to a row | 27 / 70 | 52 / — |
 
 <!-- limits:end -->

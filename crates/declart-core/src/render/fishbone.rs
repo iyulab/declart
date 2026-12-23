@@ -191,7 +191,7 @@ pub fn render(diagram: &FishboneDiagram, theme: &Theme) -> String {
     );
 
     let cause_color = theme.layers.apex.interpolate(&theme.layers.base, 0.35);
-    let twig_color = theme.layers.apex.interpolate(&theme.layers.base, 0.65);
+    let twig_color = theme.line_on_surface(theme.layers.apex.interpolate(&theme.layers.base, 0.65));
 
     for (i, (cause, twigs)) in diagram.causes.iter().zip(&branches).enumerate() {
         let above = is_above(i);

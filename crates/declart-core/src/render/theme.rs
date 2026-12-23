@@ -145,6 +145,26 @@ impl Theme {
         }
     }
 
+    /// The color for a line that says something — what a transition leads to, which node hangs
+    /// from which — drawn on the theme's surface: `wanted` where it reaches 3:1 against the
+    /// background (WCAG 2.2 SC 1.4.11), otherwise the first step from it towards the apex color
+    /// that does. In a theme whose apex falls short too, plain white or black.
+    pub(crate) fn line_on_surface(&self, wanted: Color) -> Color {
+        const NON_TEXT: f32 = 3.0;
+        const STEPS: u8 = 20;
+        (0..=STEPS)
+            .map(|i| wanted.interpolate(&self.layers.apex, f32::from(i) / f32::from(STEPS)))
+            .find(|c| c.contrast(&self.background) >= NON_TEXT)
+            .unwrap_or_else(|| {
+                let (white, black) = (Color::new(255, 255, 255), Color::new(0, 0, 0));
+                if white.contrast(&self.background) >= black.contrast(&self.background) {
+                    white
+                } else {
+                    black
+                }
+            })
+    }
+
     /// The backdrop fill, or `None` when the backdrop is transparent.
     pub(crate) fn backdrop_fill(&self) -> Option<String> {
         self.backdrop.then(|| self.background.to_hex())

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **`label_split`: a word broken across lines is reported.** A word too wide for its slot even at the smallest size is broken between two characters; that was not reported at all, or as `label_shrunk`. `render_detailed` now returns `label_split` for it (`renderDetailed` in the npm package), and `limits` counts such a label as changed — the **unchanged** numbers of the label-capacity tables now are what they say, the longest label on one line. `validate --strict` still fails for missing text only. **Breaking (Rust API)**: `DiagnosticCode` gains `LabelSplit`.
+
+### Changed
+
+- The documentation site and its playground are deployed when a version is published, not on every change, so they show the version `npm install` gives.
+
+### Fixed
+
+- **A word stays in one piece wherever the smallest size allows it.** A word more than 15% too wide was broken between two characters at full size (`ChildProcessGuar` / `d` in an org chart). It is now set smaller first, down to the kind's smallest label size.
+- **Lines that carry meaning reach 3:1 against the background in every built-in theme** (WCAG 2.2 SC 1.4.11): the dashed line of an `exception` transition in `state` (1.4:1 before), the connectors of a `mind_map`, the branches of a `decision` tree, the twigs of a `fishbone`, and the guides and leaders of a `timeline`. A custom theme gets the same: a line too faint on its background moves towards the theme's `apex` color.
+
 ## v0.27.0
 
 Two new kinds (`stack`, `fields`), three new views (`hierarchy` decision, `venn` tradeoff, `timeline` ordinal), and a text equivalent in the diagram's own language (`lang`). A `comparison` row now lists its cells in column order — existing declarations need rewriting.

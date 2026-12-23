@@ -1,6 +1,10 @@
 use crate::model::OrgChartDiagram;
 use crate::render::frame::{Bounds, Frame};
-use crate::render::{font, svg::SvgBuilder, theme::Theme};
+use crate::render::{
+    font,
+    svg::SvgBuilder,
+    theme::{Color, Theme},
+};
 
 const NODE_W: f32 = 120.0;
 const NODE_H: f32 = 40.0;
@@ -8,7 +12,8 @@ const NODE_H: f32 = 40.0;
 const LABEL_INSET: f32 = 6.0;
 const H_GAP: f32 = 20.0;
 const V_GAP: f32 = 60.0;
-const CONNECTOR_COLOR: &str = "#888888";
+/// A quiet grey; a theme it is too faint on moves it towards its own apex.
+const CONNECTOR_COLOR: Color = Color::new(0x88, 0x88, 0x88);
 
 pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
     let nodes = &diagram.nodes;
@@ -58,6 +63,7 @@ pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
     }
 
     // Draw connectors first (below nodes).
+    let connector = theme.line_on_surface(CONNECTOR_COLOR).to_hex();
     for (i, node) in nodes.iter().enumerate() {
         if let Some(parent_label) = &node.parent {
             if let Some(parent_idx) = nodes.iter().position(|n| &n.label == parent_label) {
@@ -67,9 +73,9 @@ pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
                 let cy = y_positions[i];
                 let mid_y = py + (cy - py) / 2.0;
                 // Elbow connector: down → horizontal → down
-                builder.line(px, py, px, mid_y, CONNECTOR_COLOR, 1.5);
-                builder.line(px, mid_y, cx, mid_y, CONNECTOR_COLOR, 1.5);
-                builder.line(cx, mid_y, cx, cy, CONNECTOR_COLOR, 1.5);
+                builder.line(px, py, px, mid_y, &connector, 1.5);
+                builder.line(px, mid_y, cx, mid_y, &connector, 1.5);
+                builder.line(cx, mid_y, cx, cy, &connector, 1.5);
             }
         }
     }

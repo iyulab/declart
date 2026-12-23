@@ -1,6 +1,10 @@
 use crate::model::OrgChartDiagram;
 use crate::render::frame::{Bounds, Frame};
-use crate::render::{font, svg::SvgBuilder, theme::Theme};
+use crate::render::{
+    font,
+    svg::SvgBuilder,
+    theme::{Color, Theme},
+};
 use std::f32::consts::PI;
 
 const ROOT_R: f32 = 42.0;
@@ -75,6 +79,7 @@ pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
     }
 
     // Connectors (drawn before nodes)
+    let connector = theme.line_on_surface(Color::new(0xAA, 0xAA, 0xAA)).to_hex();
     for (i, node) in nodes.iter().enumerate() {
         let Some(parent_label) = &node.parent else {
             continue;
@@ -104,7 +109,7 @@ pub fn render(diagram: &OrgChartDiagram, theme: &Theme) -> String {
         let t2 = rect_clip(-ux, -uy, nw2 / 2.0, nh2 / 2.0);
         let (ex, ey) = (nx - ux * t2, ny - uy * t2);
 
-        builder.line(sx, sy, ex, ey, "#AAAAAA", 1.5);
+        builder.line(sx, sy, ex, ey, &connector, 1.5);
     }
 
     // Non-root nodes

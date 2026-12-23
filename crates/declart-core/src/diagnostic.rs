@@ -16,14 +16,19 @@ pub enum DiagnosticCode {
     LabelTruncated,
     /// The label was set smaller than the kind's usual size to fit — nothing is missing.
     LabelShrunk,
+    /// A word of the label was too wide for its slot even at the smallest size and was broken
+    /// between two characters — nothing is missing, but the word reads as two.
+    LabelSplit,
 }
 
 impl DiagnosticCode {
-    /// The stable name of the code, as used in JSON output (`label_truncated`, `label_shrunk`).
+    /// The stable name of the code, as used in JSON output (`label_truncated`, `label_shrunk`,
+    /// `label_split`).
     pub fn as_str(self) -> &'static str {
         match self {
             DiagnosticCode::LabelTruncated => "label_truncated",
             DiagnosticCode::LabelShrunk => "label_shrunk",
+            DiagnosticCode::LabelSplit => "label_split",
         }
     }
 }
@@ -62,6 +67,10 @@ pub(crate) fn record(code: DiagnosticCode, label: &str) {
             DiagnosticCode::LabelShrunk => (
                 format!("label \"{label}\" was set smaller than usual to fit its slot"),
                 "shorten the label to keep the usual size".to_string(),
+            ),
+            DiagnosticCode::LabelSplit => (
+                format!("a word of label \"{label}\" is too wide for its slot and was broken across lines"),
+                "shorten the word, or put a space where it may break".to_string(),
             ),
         };
         list.push(Diagnostic {

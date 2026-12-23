@@ -1,7 +1,7 @@
 /** What the engine did to a label to make it fit. */
 export interface RenderWarning {
-  /** `label_truncated`: the label was cut short with "…" — text is missing from the picture. `label_shrunk`: set smaller — nothing is missing. */
-  code: 'label_truncated' | 'label_shrunk';
+  /** `label_truncated`: the label was cut short with "…" — text is missing from the picture. `label_shrunk`: set smaller — nothing is missing. `label_split`: a word too wide for its slot at the smallest size was broken across lines — nothing is missing, but it reads as two words. */
+  code: 'label_truncated' | 'label_shrunk' | 'label_split';
   /** The label as declared. */
   label: string;
   /** A sentence saying what happened to the label. */

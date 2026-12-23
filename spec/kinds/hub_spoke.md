@@ -60,9 +60,9 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `center` | 3 spokes | 24 / 33 | 48 / 66 |
-| `spokes[].label` | 3 spokes | 12 / 27 | 25 / 52 |
-| `title` | 3 spokes | 50 / 64 | 95 / — |
+| `center` | 3 spokes | 8 / 33 | 16 / 66 |
+| `spokes[].label` | 3 spokes | 6 / 27 | 13 / 52 |
+| `title` | 3 spokes | 25 / 64 | 48 / — |
 
 <!-- limits:end -->
 

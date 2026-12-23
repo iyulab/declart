@@ -84,14 +84,14 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
 | `items[].label` | 3 items | — / — | — / — |
-| `title` | 3 items | 64 / 82 | — / — |
+| `title` | 3 items | 32 / 82 | 60 / — |
 
 ### `concentric`
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
 | `items[].label` | 3 items | 8 / 11 | 15 / 21 |
-| `title` | 3 items | 64 / 82 | — / — |
+| `title` | 3 items | 32 / 82 | 60 / — |
 
 <!-- limits:end -->
 

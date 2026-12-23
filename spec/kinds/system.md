@@ -222,9 +222,9 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
 | `groups[].label` | 2 groups, 2 nodes, 1 link | 22 / 32 | 42 / 60 |
-| `nodes[].label` | 3 nodes, 2 links | 30 / 42 | 28 / 79 |
+| `nodes[].label` | 3 nodes, 2 links | 15 / 42 | 28 / 79 |
 | `links[].label` | 3 nodes, 2 links | 15 / 21 | 28 / 40 |
-| `title` | 2 groups, 2 nodes, 1 link | 46 / 58 | 86 / 111 |
+| `title` | 2 groups, 2 nodes, 1 link | 23 / 58 | 43 / 111 |
 
 <!-- limits:end -->
 

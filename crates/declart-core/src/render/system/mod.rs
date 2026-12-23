@@ -150,15 +150,7 @@ fn fit_label(
     max_height: f32,
 ) -> (Vec<String>, f32) {
     let (lines, size, outcome) = font::fit_probe(text, font_size, min_size, max_width, max_height);
-    match outcome {
-        font::FitOutcome::AsIs => {}
-        font::FitOutcome::Shrunk => {
-            crate::diagnostic::record(crate::DiagnosticCode::LabelShrunk, text)
-        }
-        font::FitOutcome::Truncated => {
-            crate::diagnostic::record(crate::DiagnosticCode::LabelTruncated, text)
-        }
-    }
+    outcome.record(text);
     (lines, size)
 }
 

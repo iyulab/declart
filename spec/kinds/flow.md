@@ -132,30 +132,30 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `items[].label` | 3 items | 20 / 42 | 39 / 81 |
-| `title` | 3 items | 64 / 82 | — / — |
+| `items[].label` | 3 items | 10 / 42 | 20 / 81 |
+| `title` | 3 items | 32 / 82 | 60 / — |
 
 ### `cycle`
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `items[].label` | 3 items | 12 / 27 | 25 / 52 |
-| `title` | 3 items | 50 / 64 | 95 / — |
+| `items[].label` | 3 items | 6 / 27 | 13 / 52 |
+| `title` | 3 items | 25 / 64 | 48 / — |
 
 ### `funnel`
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
 | `items[].label` | 3 items | 20 / 28 | 38 / 52 |
-| `title` | 3 items | 64 / 82 | — / — |
+| `title` | 3 items | 32 / 82 | 60 / — |
 
 ### `swimlane`
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `items[].label` | 3 items | 18 / 36 | 34 / 72 |
-| `items[].actor` | 2 actors, 2 items | 20 / 45 | 40 / 84 |
-| `title` | 3 items | 40 / 52 | 77 / 100 |
+| `items[].label` | 3 items | 9 / 36 | 17 / 72 |
+| `items[].actor` | 2 actors, 2 items | 10 / 45 | 20 / 84 |
+| `title` | 3 items | 20 / 52 | 39 / 100 |
 
 <!-- limits:end -->
 

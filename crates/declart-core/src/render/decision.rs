@@ -162,8 +162,7 @@ pub fn render(diagram: &HierarchyDiagram, theme: &Theme) -> String {
     }
     let ink = theme.title_color.to_hex();
     let line = theme
-        .title_color
-        .interpolate(&theme.background, 0.45)
+        .line_on_surface(theme.title_color.interpolate(&theme.background, 0.45))
         .to_hex();
     for (depth, column) in columns.iter().enumerate() {
         let (bx, bw) = (boxes[depth].0 + frame.dx, boxes[depth].1);

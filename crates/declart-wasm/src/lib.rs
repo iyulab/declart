@@ -74,7 +74,8 @@ pub fn render_with_theme_toml(
 /// labels fit.
 ///
 /// Returns a JSON string `{"svg": "...", "warnings": [{"code", "label", "message", "hint"}]}`.
-/// `code` is `label_truncated` (text is missing from the picture) or `label_shrunk` (set smaller);
+/// `code` is `label_truncated` (text is missing from the picture) `label_shrunk` (set smaller)
+/// or `label_split` (a word broken across lines);
 /// an empty `warnings` list means every label is in the picture as declared.
 #[wasm_bindgen]
 pub fn render_detailed(

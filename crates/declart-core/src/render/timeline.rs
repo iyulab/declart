@@ -278,7 +278,7 @@ pub fn render(diagram: &TimelineDiagram, theme: &Theme) -> String {
                 axis_y - TICK_HEIGHT,
                 ex,
                 axis_y - TICK_HEIGHT - rows.bottom(label.row) + LABEL_GAP / 2.0,
-                &theme.layers.base.to_hex(),
+                &theme.line_on_surface(theme.layers.base).to_hex(),
                 1.0,
             );
         }
@@ -567,7 +567,7 @@ fn layout_bars<'a>(diagram: &'a TimelineDiagram, theme: &Theme, scale: &Scale) -
 
 /// Faint dashed lines from each period's ends up to the axis, tying the bar to the time scale.
 fn draw_guides(builder: &mut SvgBuilder, bars: &[Bar], theme: &Theme, axis_y: f32, band_top: f32) {
-    let guide = theme.layers.base.to_hex();
+    let guide = theme.line_on_surface(theme.layers.base).to_hex();
     for bar in bars {
         let top = band_top + bar.lane as f32 * LANE_HEIGHT;
         builder.line_dashed(bar.x0, axis_y, bar.x0, top, &guide, 1.0);

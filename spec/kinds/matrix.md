@@ -142,8 +142,8 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `quadrants[].label` | 4 quadrants | 36 / 54 | 72 / 100 |
-| `title` | 4 quadrants | 26 / 68 | 99 / — |
+| `quadrants[].label` | 4 quadrants | 12 / 54 | 24 / 100 |
+| `title` | 4 quadrants | 26 / 68 | 49 / — |
 
 <!-- limits:end -->
 

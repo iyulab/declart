@@ -21,7 +21,7 @@ function render(input, theme = 'default', width, options) {
  * @param {string} [theme='default'] - Theme name
  * @param {number} [width] - Optional canvas width in pixels
  * @param {{ transparent?: boolean }} [options] - `transparent: true` leaves the backdrop unpainted
- * @returns {{ svg: string, warnings: Array<{ code: 'label_truncated' | 'label_shrunk', label: string, message: string, hint: string }> }}
+ * @returns {{ svg: string, warnings: Array<{ code: 'label_truncated' | 'label_shrunk' | 'label_split', label: string, message: string, hint: string }> }}
  */
 function renderDetailed(input, theme = 'default', width, options) {
     return JSON.parse(wasm.render_detailed(input, theme, width ?? null, options?.transparent ?? null));

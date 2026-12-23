@@ -166,9 +166,9 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `stacks[].label` | 2 stacks, 2 layers each | 42 / 57 | 78 / 110 |
-| `layers[].label` | 2 stacks, 2 layers each | 45 / 63 | 85 / — |
-| `title` | 2 stacks, 2 layers each | 50 / 64 | 95 / — |
+| `stacks[].label` | 2 stacks, 2 layers each | 14 / 57 | 26 / 110 |
+| `layers[].label` | 2 stacks, 2 layers each | 15 / 63 | 28 / — |
+| `title` | 2 stacks, 2 layers each | 25 / 64 | 48 / — |
 
 <!-- limits:end -->
 

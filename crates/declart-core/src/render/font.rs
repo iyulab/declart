@@ -122,7 +122,7 @@ const MAX_LINES: usize = 3;
 const UNNOTICED_SHRINK: f32 = 0.92;
 
 /// Smallest fraction of the label size a label is shrunk to stay on one line when it cannot wrap at
-/// full size, and to keep its longest word in one piece before that is split.
+/// full size.
 const ONE_LINE_SHRINK: f32 = 0.85;
 
 /// Size step tried between `font_size` and `min_size`.
@@ -131,9 +131,9 @@ const SIZE_STEP: f32 = 0.5;
 /// Fits `text` into a `max_width` × `max_height` box: one line at `font_size` when it fits,
 /// or one line shrunk in proportion when that keeps at least 92% of `font_size`;
 /// otherwise wrapped at `font_size` onto as many lines as the box holds (at most three). When that
-/// does not fit or splits a word, a shrink to 85% that keeps the label on one line or the word in
-/// one piece comes first, and then shrinking toward
-/// `min_size` only when wrapping alone is not enough. At `min_size` the last line that fits
+/// does not fit, a shrink to 85% that keeps the label on one line comes first, and then shrinking
+/// toward `min_size` only when wrapping alone is not enough. A word too wide at `font_size` is set
+/// as small as `min_size` to stay in one piece, and broken only when that is not enough. At `min_size` the last line that fits
 /// is truncated with "…". Returns the lines and the size they are set at.
 pub fn fit_lines(
     text: &str,
@@ -143,11 +143,7 @@ pub fn fit_lines(
     max_height: f32,
 ) -> (Vec<String>, f32) {
     let (lines, size, outcome) = fit(text, font_size, min_size, max_width, max_height);
-    match outcome {
-        FitOutcome::AsIs => {}
-        FitOutcome::Shrunk => diagnostic::record(DiagnosticCode::LabelShrunk, text),
-        FitOutcome::Truncated => diagnostic::record(DiagnosticCode::LabelTruncated, text),
-    }
+    outcome.record(text);
     (lines, size)
 }
 
@@ -171,14 +167,30 @@ pub fn fit_one_line(text: &str, font_size: f32, min_size: f32, max_width: f32) -
 }
 
 /// What [`fit_lines`] had to do to a label.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Ordered from the least to the most done to the label.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum FitOutcome {
     /// Set at the requested size, on one line or wrapped.
     AsIs,
     /// Set smaller than requested.
     Shrunk,
+    /// Whole, with a word broken between two characters.
+    Split,
     /// Cut short with an ellipsis.
     Truncated,
+}
+
+impl FitOutcome {
+    /// Reports what was done to `label`, when anything was.
+    pub(crate) fn record(self, label: &str) {
+        let code = match self {
+            FitOutcome::AsIs => return,
+            FitOutcome::Shrunk => DiagnosticCode::LabelShrunk,
+            FitOutcome::Split => DiagnosticCode::LabelSplit,
+            FitOutcome::Truncated => DiagnosticCode::LabelTruncated,
+        };
+        diagnostic::record(code, label);
+    }
 }
 
 /// [`fit_lines`] without recording a diagnostic — for a renderer that tries several box sizes
@@ -228,14 +240,17 @@ fn fit(
     }
     let whole_word_size = 0.999 * font_size * max_width / widest_word;
     let mut size = font_size;
-    if widest_word > max_width && whole_word_size >= (font_size * ONE_LINE_SHRINK).max(min_size) {
+    if widest_word > max_width && whole_word_size >= min_size {
         size = whole_word_size;
     }
     loop {
         let room = lines_that_fit(size, max_height);
         let lines = wrap(text, size, max_width);
         if lines.len() <= room {
-            let outcome = if size < font_size {
+            let split = widest_word * size / font_size > max_width;
+            let outcome = if split {
+                FitOutcome::Split
+            } else if size < font_size {
                 FitOutcome::Shrunk
             } else {
                 FitOutcome::AsIs
@@ -342,6 +357,21 @@ mod tests {
         let (lines, size) = fit_lines("Manufacturing", 14.0, 10.0, width * 0.6, 60.0);
         assert_eq!(lines.len(), 2);
         assert_eq!(size, 14.0);
+    }
+
+    #[test]
+    fn a_word_is_set_as_small_as_allowed_before_it_is_broken() {
+        let word = "ChildProcessGuard";
+        let width = measure_text(word, 14.0);
+        let (lines, size, outcome) = fit_probe(word, 14.0, 10.0, width * 0.75, 40.0);
+        assert_eq!(
+            (lines.as_slice(), outcome),
+            (&[word.to_string()][..], FitOutcome::Shrunk)
+        );
+        assert!((10.0..10.6).contains(&size), "set at {size}");
+        // Too wide even at the smallest size: broken, and said so.
+        let (lines, _, outcome) = fit_probe(word, 14.0, 10.0, width * 0.6, 40.0);
+        assert_eq!((lines.len(), outcome), (2, FitOutcome::Split));
     }
 
     #[test]

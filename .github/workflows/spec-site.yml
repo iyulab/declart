@@ -1,15 +1,17 @@
 name: Deploy Spec Site
 
+# The site shows the released version: what a reader tries in the playground is what `npm install` gives them.
+# It is deployed from the tag once the npm packages of that tag are published. A correction to the text of the current
+# release can be deployed by hand (`ref`), from a commit that does not describe unreleased behavior.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "spec/**"
-      - "docs/**"
-      - "crates/declart-wasm/**"
-      - "crates/mdbook-declart/**"
-      - ".github/workflows/spec-site.yml"
+  workflow_run:
+    workflows: ["Publish npm packages"]
+    types: [completed]
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag or commit to deploy, e.g. v0.27.0"
+        required: true
 
 permissions:
   contents: read
@@ -25,6 +27,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -32,6 +35,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The tag that was published: `head_branch` holds its name for a run a tag started.
+          ref: ${{ inputs.ref || github.event.workflow_run.head_branch }}
 
       - name: Install Rust wasm32 target
         run: rustup target add wasm32-unknown-unknown
