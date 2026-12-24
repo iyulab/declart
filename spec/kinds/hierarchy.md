@@ -196,8 +196,8 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 |------|-------------|----------------------------|---------------------------|
 | `nodes[].label (no parent)` | 2 categories, 2 causes | 6 / 27 | 13 / 52 |
 | `nodes[].label (parent set)` | 2 categories, 2 causes | 8 / 24 | 16 / 44 |
-| `effect` | 2 categories, 2 causes | 9 / 36 | 16 / 70 |
-| `title` | 2 categories, 2 causes | 9 / 36 | 16 / 70 |
+| `effect` | 2 categories, 2 causes | 9 / 36 | 17 / 70 |
+| `title` | 2 categories, 2 causes | 9 / 36 | 17 / 70 |
 
 ### `mind_map`
 
@@ -213,7 +213,7 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 |------|-------------|----------------------------|---------------------------|
 | `nodes[].label (no parent)` | a root, 2 children | 11 / 48 | 22 / 92 |
 | `nodes[].label (parent set)` | a root, 2 children | 11 / 48 | 22 / 92 |
-| `nodes[].answer` | a root, 2 children | 7 / 22 | 14 / 41 |
+| `nodes[].answer` | a root, 2 children | 7 / 22 | 15 / 41 |
 | `title` | a root, 2 children | 25 / 64 | 48 / — |
 
 <!-- limits:end -->

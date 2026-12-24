@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- **`label_shrunk` is reported only when the written size is smaller.** A label a hair too wide was reported and then drawn at the usual `font-size`, since sizes are written with one decimal.
 - **A word stays in one piece wherever the smallest size allows it.** A word more than 15% too wide was broken between two characters at full size (`ChildProcessGuar` / `d` in an org chart). It is now set smaller first, down to the kind's smallest label size.
 - **Lines that carry meaning reach 3:1 against the background in every built-in theme** (WCAG 2.2 SC 1.4.11): the dashed line of an `exception` transition in `state` (1.4:1 before), the connectors of a `mind_map`, the branches of a `decision` tree, the twigs of a `fishbone`, and the guides and leaders of a `timeline`. A custom theme gets the same: a line too faint on its background moves towards the theme's `apex` color.
 

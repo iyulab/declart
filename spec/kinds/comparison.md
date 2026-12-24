@@ -81,7 +81,7 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 
 | Slot | Measured in | Hangul (unchanged / whole) | Latin (unchanged / whole) |
 |------|-------------|----------------------------|---------------------------|
-| `columns[].label` | 2 columns, 2 rows | 21 / 87 | 39 / — |
+| `columns[].label` | 2 columns, 2 rows | 21 / 87 | 40 / — |
 | `rows[].label` | 2 columns, 2 rows | 11 / 48 | 21 / 90 |
 | `rows[].cells[]` | 2 columns, 2 rows | 23 / 96 | 43 / — |
 | `title` | 2 columns, 2 rows | 25 / 64 | 48 / — |

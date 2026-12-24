@@ -162,7 +162,7 @@ pub fn fit_one_line(text: &str, font_size: f32, min_size: f32, max_width: f32) -
         let size = size.max(min_size);
         return (truncate_text(text, size, max_width), size);
     }
-    diagnostic::record(DiagnosticCode::LabelShrunk, text);
+    FitOutcome::for_size(size, font_size).record(text);
     (text.to_string(), size)
 }
 
@@ -181,6 +181,16 @@ pub(crate) enum FitOutcome {
 }
 
 impl FitOutcome {
+    /// The outcome of a whole label set at `size` where `font_size` was asked for. Sizes are written
+    /// with one decimal, so a shrink that is not seen in the written size is none.
+    fn for_size(size: f32, font_size: f32) -> Self {
+        if size < font_size && format!("{size:.1}") != format!("{font_size:.1}") {
+            FitOutcome::Shrunk
+        } else {
+            FitOutcome::AsIs
+        }
+    }
+
     /// Reports what was done to `label`, when anything was.
     pub(crate) fn record(self, label: &str) {
         let code = match self {
@@ -236,7 +246,8 @@ fn fit(
     };
     let one_line_size = font_size * max_width / width;
     if one_line_size >= (font_size * least).max(min_size) {
-        return (vec![text.to_string()], one_line_size, FitOutcome::Shrunk);
+        let outcome = FitOutcome::for_size(one_line_size, font_size);
+        return (vec![text.to_string()], one_line_size, outcome);
     }
     let whole_word_size = 0.999 * font_size * max_width / widest_word;
     let mut size = font_size;
@@ -250,10 +261,8 @@ fn fit(
             let split = widest_word * size / font_size > max_width;
             let outcome = if split {
                 FitOutcome::Split
-            } else if size < font_size {
-                FitOutcome::Shrunk
             } else {
-                FitOutcome::AsIs
+                FitOutcome::for_size(size, font_size)
             };
             return (lines, size, outcome);
         }
