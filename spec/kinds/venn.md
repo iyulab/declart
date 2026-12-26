@@ -102,7 +102,7 @@ A dash means the engine reports nothing for the slot up to 120 characters: the s
 |------|-------------|----------------------------|---------------------------|
 | `sets[].label` | 2 sets | 5 / 21 | 10 / 44 |
 | `intersections[].label` | 2 sets | 14 / 51 | 27 / 99 |
-| `title` | 2 sets | 27 / 70 | 51 / — |
+| `title` | 2 sets | 27 / 70 | 52 / — |
 
 ### `tradeoff`
 

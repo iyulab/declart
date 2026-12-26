@@ -385,10 +385,10 @@ fn every_label_drawn_smaller_is_reported_in_every_kind() {
             let reported = diagnostics
                 .iter()
                 .any(|d| d.code == DiagnosticCode::LabelShrunk && d.label == label);
-            // The other way round would fail on a shrink too small for the one decimal the SVG carries.
-            assert!(
-                reported || size >= usual,
-                "{name}: {n} letters at {size}, usually {usual}, not reported"
+            assert_eq!(
+                reported,
+                size < usual,
+                "{name}: {n} letters at {size}, usually {usual}"
             );
             if reported {
                 shrinks.insert(*name);
